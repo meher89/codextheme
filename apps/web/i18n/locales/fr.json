@@ -87,6 +87,12 @@
       "failed": "Échec"
     },
     "step": "Étape : {step}",
+    "steps": {
+      "download": "récupération de l'image",
+      "validate": "vérification de l'image",
+      "analyze": "analyse",
+      "save": "enregistrement du résultat"
+    },
     "progressLabel": "Progression du traitement",
     "failedTitle": "Le traitement a échoué",
     "errors": {

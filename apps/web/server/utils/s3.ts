@@ -1,5 +1,6 @@
 import {
   DeleteObjectCommand,
+  GetObjectCommand,
   HeadObjectCommand,
   NotFound,
   PutObjectCommand,
@@ -69,6 +70,17 @@ export async function headObject(key: string): Promise<StoredObjectInfo | null> 
     if (error instanceof NotFound) return null
     throw error
   }
+}
+
+// Lit un petit fichier texte (ex. l'IR JSON produite par le worker), avec une taille maximale.
+export async function readTextObject(key: string, maxBytes: number): Promise<string> {
+  const result = await useS3().send(
+    new GetObjectCommand({ Bucket: useServerEnv().S3_BUCKET, Key: key }),
+  )
+  if ((result.ContentLength ?? 0) > maxBytes || !result.Body) {
+    throw new Error(`Objet S3 trop lourd ou vide : ${key}`)
+  }
+  return result.Body.transformToString('utf-8')
 }
 
 export async function deleteObject(key: string): Promise<void> {

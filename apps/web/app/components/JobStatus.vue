@@ -1,8 +1,14 @@
 <script setup lang="ts">
 const props = defineProps<{ jobId: string }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { job } = useJobPolling(() => props.jobId)
+
+const stepLabel = computed(() => {
+  const step = job.value?.step
+  if (!step) return null
+  return te(`jobs.steps.${step}`) ? t(`jobs.steps.${step}`) : step
+})
 
 const badgeVariant = computed(() => {
   if (job.value?.status === 'failed') return 'destructive'
@@ -18,8 +24,8 @@ const badgeVariant = computed(() => {
         <CardTitle>{{ t(`jobs.type.${job.type}`) }}</CardTitle>
         <Badge :variant="badgeVariant">{{ t(`jobs.status.${job.status}`) }}</Badge>
       </div>
-      <CardDescription v-if="job.step && job.status === 'running'">
-        {{ t('jobs.step', { step: job.step }) }}
+      <CardDescription v-if="stepLabel && job.status === 'running'">
+        {{ t('jobs.step', { step: stepLabel }) }}
       </CardDescription>
     </CardHeader>
     <CardContent class="space-y-3">

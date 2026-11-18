@@ -217,10 +217,32 @@ pnpm dev
 ```
 
 - Application web : http://localhost:3000
-- Worker (API) : http://localhost:8000/docs
+- Worker (API) : http://localhost:8000/health doit répondre `{"status":"ok"}`. La documentation interactive de l'API est désactivée, car c'est une API interne
 - RustFS (console du stockage) : http://localhost:9001 — identifiants : `S3_ACCESS_KEY` / `S3_SECRET_KEY` du `.env`
 
 `docker compose ps` doit afficher `postgres`, `redis` et `s3` en état **healthy**, et `s3-init` en **Exited (0)** (il crée le bucket puis s'arrête).
+
+`pnpm dev` lance trois processus : Nuxt, l'API du worker (uvicorn) et Celery. Sous Windows, Celery tourne en mode `threads`, car son mode par défaut n'y fonctionne pas. Le script de lancement le règle automatiquement.
+
+**Port 8000 déjà utilisé** (par exemple par un serveur Symfony ou un autre projet) : mettre un autre port dans `WORKER_URL` du `.env`, par exemple `WORKER_URL=http://localhost:8001`. L'application web et le worker lisent tous les deux cette variable.
+
+### Le worker seul (Python)
+
+Il se trouve dans `apps/worker` et est géré avec [uv](https://docs.astral.sh/uv/). Lancer `uv sync` une fois pour installer ses dépendances.
+
+| Commande (dans `apps/worker`) | Rôle |
+|---|---|
+| `uv run pytest` | Tests (pipeline, signature, API, tests croisés du schéma) |
+| `uv run ruff check .` · `uv run ruff format .` | Lint et formatage |
+| `uv run mypy .` | Vérification des types |
+
+Fonctionnement d'un job :
+1. L'application web envoie une demande signée sur `POST /jobs`.
+2. Le worker la met en file Celery `llm`.
+3. La tâche télécharge l'image, vérifie son type réel et sa taille, effectue le traitement, puis écrit le résultat sur S3.
+4. Elle appelle ensuite `POST /api/internal/jobs/callback`. Ce callback est signé et relancé en cas d'échec.
+
+L'analyse IA est encore **simulée** : elle produit une IR vide mais valide. Elle sera branchée après la phase 0.
 
 ### Variables d'environnement
 
