@@ -1,0 +1,17 @@
+{
+  "irVersion": "0.1.0",
+  "image": {
+    "width": 2500,
+    "height": 1000,
+    "originalWidth": 1920,
+    "originalHeight": 1000
+  },
+  "designTokens": {
+    "colors": [],
+    "fonts": [],
+    "fontSizes": [],
+    "spacings": [],
+    "radii": []
+  },
+  "sections": []
+}

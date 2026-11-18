@@ -1,0 +1,32 @@
+{
+  "irVersion": "0.1.0",
+  "image": {
+    "width": 1920,
+    "height": 1000,
+    "originalWidth": 1920,
+    "originalHeight": 1000
+  },
+  "designTokens": {
+    "colors": [],
+    "fonts": [],
+    "fontSizes": [],
+    "spacings": [],
+    "radii": []
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "name": "header",
+      "category": "header",
+      "bbox": {
+        "x": 0,
+        "y": 0,
+        "width": 1920,
+        "height": 96
+      },
+      "confidence": 1.5,
+      "source": "ai",
+      "children": []
+    }
+  ]
+}

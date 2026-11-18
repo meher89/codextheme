@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IrDocument",
+  "description": "Format central (IR) : une image d'interface décrite en sections, éléments et design tokens. Seul contrat entre l'application web et le worker. Version provisoire 0.1.0, à ajuster après la phase 0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["irVersion", "image", "designTokens", "sections"],
+  "properties": {
+    "irVersion": {
+      "description": "Version du format. Tout changement de schéma impose une migration.",
+      "const": "0.1.0"
+    },
+    "image": { "$ref": "#/$defs/ImageInfo" },
+    "designTokens": { "$ref": "#/$defs/DesignTokens" },
+    "sections": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/Section" }
+    }
+  },
+  "$defs": {
+    "BoundingBox": {
+      "title": "BoundingBox",
+      "description": "Rectangle en pixels de l'image normalisée (après redimensionnement à 1 920 px de large au plus).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "ImageInfo": {
+      "title": "ImageInfo",
+      "description": "Dimensions de l'image normalisée (utilisée pour les coordonnées) et de l'image d'origine.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "originalWidth", "originalHeight"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1, "maximum": 1920 },
+        "height": { "type": "integer", "minimum": 1, "maximum": 6000 },
+        "originalWidth": { "type": "integer", "minimum": 1 },
+        "originalHeight": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "SectionCategory": {
+      "title": "SectionCategory",
+      "description": "Catégorie d'une section. Prioritaires dans le MVP : header, footer, hero, product-card, product-list, cart, modal.",
+      "type": "string",
+      "enum": [
+        "header",
+        "footer",
+        "sidebar",
+        "breadcrumb",
+        "hero",
+        "banner",
+        "product-card",
+        "product-list",
+        "product-details",
+        "product-gallery",
+        "cart",
+        "modal",
+        "form",
+        "button",
+        "auth",
+        "custom"
+      ]
+    },
+    "SectionSource": {
+      "title": "SectionSource",
+      "description": "Origine de la zone : détectée par l'IA ou dessinée / modifiée par l'utilisateur.",
+      "type": "string",
+      "enum": ["ai", "user"]
+    },
+    "ElementType": {
+      "title": "ElementType",
+      "type": "string",
+      "enum": [
+        "logo",
+        "menu",
+        "link",
+        "button",
+        "image",
+        "icon",
+        "heading",
+        "text",
+        "price",
+        "input",
+        "form",
+        "list",
+        "other"
+      ]
+    },
+    "Element": {
+      "title": "Element",
+      "description": "Élément enfant principal d'une section (logo, menu, bouton…).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "$ref": "#/$defs/ElementType" },
+        "bbox": { "$ref": "#/$defs/BoundingBox" },
+        "text": {
+          "description": "Texte visible, si l'élément en contient.",
+          "type": "string",
+          "maxLength": 2000
+        },
+        "label": {
+          "description": "Description courte, utile pour le texte alternatif ou ARIA.",
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "Section": {
+      "title": "Section",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "category", "bbox", "confidence", "source", "children"],
+      "properties": {
+        "id": {
+          "description": "Identifiant stable de la section dans le document.",
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,64}$"
+        },
+        "name": {
+          "description": "Nom en kebab-case, utilisé pour les fichiers générés (components/<name>.html).",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+          "maxLength": 64
+        },
+        "category": { "$ref": "#/$defs/SectionCategory" },
+        "bbox": { "$ref": "#/$defs/BoundingBox" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "source": { "$ref": "#/$defs/SectionSource" },
+        "children": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/Element" }
+        }
+      }
+    },
+    "ColorToken": {
+      "title": "ColorToken",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "$ref": "#/$defs/TokenName" },
+        "value": {
+          "description": "Couleur hexadécimale (#rrggbb ou #rrggbbaa).",
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+        }
+      }
+    },
+    "FontToken": {
+      "title": "FontToken",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "family"],
+      "properties": {
+        "name": { "$ref": "#/$defs/TokenName" },
+        "family": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "weights": {
+          "type": "array",
+          "maxItems": 9,
+          "items": { "$ref": "#/$defs/FontWeight" }
+        }
+      }
+    },
+    "FontWeight": {
+      "title": "FontWeight",
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 900
+    },
+    "SizeToken": {
+      "title": "SizeToken",
+      "description": "Taille en pixels (taille de texte, espacement, arrondi).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "$ref": "#/$defs/TokenName" },
+        "value": { "type": "number", "minimum": 0, "maximum": 1000 }
+      }
+    },
+    "TokenName": {
+      "title": "TokenName",
+      "description": "Nom de variable CSS sans le préfixe --, en kebab-case (ex. color-primary).",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "DesignTokens": {
+      "title": "DesignTokens",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["colors", "fonts", "fontSizes", "spacings", "radii"],
+      "properties": {
+        "colors": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/ColorToken" } },
+        "fonts": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/FontToken" } },
+        "fontSizes": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/SizeToken" } },
+        "spacings": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/SizeToken" } },
+        "radii": { "type": "array", "maxItems": 16, "items": { "$ref": "#/$defs/SizeToken" } }
+      }
+    }
+  }
+}

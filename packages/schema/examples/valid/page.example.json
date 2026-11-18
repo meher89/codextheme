@@ -1,0 +1,81 @@
+{
+  "irVersion": "0.1.0",
+  "image": {
+    "width": 1920,
+    "height": 3200,
+    "originalWidth": 2880,
+    "originalHeight": 4800
+  },
+  "designTokens": {
+    "colors": [
+      { "name": "color-primary", "value": "#1f6feb" },
+      { "name": "color-text", "value": "#1b1f24" },
+      { "name": "color-background", "value": "#ffffff" },
+      { "name": "color-accent", "value": "#e3342fcc" }
+    ],
+    "fonts": [
+      { "name": "font-body", "family": "Inter, sans-serif", "weights": [400, 600] },
+      { "name": "font-heading", "family": "Poppins, sans-serif", "weights": [700] }
+    ],
+    "fontSizes": [
+      { "name": "font-size-base", "value": 16 },
+      { "name": "font-size-h1", "value": 48 }
+    ],
+    "spacings": [
+      { "name": "space-sm", "value": 8 },
+      { "name": "space-md", "value": 16 },
+      { "name": "space-lg", "value": 32 }
+    ],
+    "radii": [{ "name": "radius-md", "value": 8 }]
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "name": "header",
+      "category": "header",
+      "bbox": { "x": 0, "y": 0, "width": 1920, "height": 96 },
+      "confidence": 0.97,
+      "source": "ai",
+      "children": [
+        {
+          "type": "logo",
+          "bbox": { "x": 40, "y": 24, "width": 160, "height": 48 },
+          "label": "Logo de la boutique"
+        },
+        { "type": "menu", "bbox": { "x": 640, "y": 30, "width": 640, "height": 36 } },
+        { "type": "button", "text": "Panier (2)" }
+      ]
+    },
+    {
+      "id": "s2",
+      "name": "hero",
+      "category": "hero",
+      "bbox": { "x": 0, "y": 96, "width": 1920, "height": 640 },
+      "confidence": 0.91,
+      "source": "ai",
+      "children": [
+        { "type": "heading", "text": "Nouvelle collection automne" },
+        { "type": "button", "text": "Découvrir" },
+        { "type": "image", "label": "Mannequin portant un manteau" }
+      ]
+    },
+    {
+      "id": "s3",
+      "name": "product-list",
+      "category": "product-list",
+      "bbox": { "x": 120, "y": 800, "width": 1680, "height": 1400 },
+      "confidence": 0.84,
+      "source": "user",
+      "children": [{ "type": "list" }]
+    },
+    {
+      "id": "s4",
+      "name": "footer",
+      "category": "footer",
+      "bbox": { "x": 0, "y": 2900, "width": 1920, "height": 300 },
+      "confidence": 0.95,
+      "source": "ai",
+      "children": [{ "type": "text", "text": "© 2026 Ma boutique" }]
+    }
+  ]
+}
