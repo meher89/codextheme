@@ -320,3 +320,4 @@ Mesurés sur les **20 captures de test** (15 e-commerce + 5 génériques) fourni
 | Q5 | **Prix et paliers des plans payants** (crédits). | Avant la phase 7 |
 | Q6 | **Celery ou arq** pour le worker. | Après la phase 0 |
 | Q7 | **Service d'envoi d'e-mails** (si on ajoute l'e-mail + mot de passe). | Après le MVP |
+| Q8 | **Remboursement du quota quand un job échoue.** Aujourd'hui, la page est rendue seulement si le worker est injoignable. Faut-il la rendre aussi en cas d'erreur interne (`internal_error`, notre faute) ? Et pour une image refusée (`invalid_image`, `image_too_large`) ? | Avant la bêta |

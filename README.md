@@ -281,9 +281,83 @@ ANTHROPIC_API_KEY=
 | `pnpm build` | Compile toutes les applications |
 | `pnpm lint` | ESLint (web) + ruff (worker) |
 | `pnpm typecheck` | vue-tsc (web) + mypy (worker) |
-| `pnpm test` | Vitest (web) + pytest (worker) |
+| `pnpm test` | Vitest (web, schéma) + pytest (worker). Docker doit tourner : les tests web utilisent la base `app_test` |
+| `pnpm --filter web test:e2e` | Tests de bout en bout contre l'application lancée avec `pnpm dev` |
 | `pnpm schema:gen` | Régénère les types TS/Zod et Pydantic depuis `ir.schema.json` |
 | `pnpm --filter web db:migrate` | Lance les migrations de la base |
+
+---
+
+## Comment vérifier
+
+### 1. Vérifications automatiques (avant chaque commit)
+
+Docker doit tourner (`docker compose up -d`).
+
+```bash
+pnpm lint        # → "Tasks: 2 successful" : ESLint, ruff
+pnpm typecheck   # → "Tasks: 3 successful" : vue-tsc (tests compris), tsc, mypy
+pnpm test        # → web 37, schéma 18, worker 58 tests réussis
+pnpm format:check
+```
+
+| Groupe | Où | Ce qui est testé |
+|---|---|---|
+| web · unit | `apps/web/test/unit` | Signature des appels internes, quota (y compris les lancements simultanés), callback du worker (doublons, rejeu, IR invalide, résultat hors du dossier), règles d'import. Utilise la base `app_test`, migrée automatiquement |
+| web · nuxt | `apps/web/test/nuxt` | Composables `useImageUpload` et `useJobPolling`, dans un environnement Nuxt simulé |
+| schéma | `packages/schema/tests` | Exemples valides et invalides de l'IR |
+| worker | `apps/worker/tests` | Contrôle des images, pipeline, callbacks relancés, API signée, tâche Celery, mêmes exemples d'IR que côté TypeScript (tests croisés) |
+
+### 2. Tests de bout en bout (pile complète)
+
+Dans un premier terminal :
+
+```bash
+docker compose up -d
+pnpm dev
+```
+
+Dans un second terminal, une fois `celery@... ready.` affiché :
+
+```bash
+pnpm --filter web test:e2e      # → "Tests 16 passed"
+```
+
+Ces tests créent des utilisateurs temporaires dans la base de développement, puis les suppriment. Ils vérifient :
+- l'import : isolation entre utilisateurs, URL présignée, captcha ;
+- le parcours complet : analyse par le worker, IR enregistrée, quota décompté ;
+- la sécurité du callback : signature, rejeu, doublons.
+
+Pour viser d'autres ports : `E2E_BASE_URL=http://localhost:3002 WORKER_URL=http://localhost:8010 pnpm --filter web test:e2e`.
+
+### 3. À la main, dans le navigateur
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 1 | Ouvrir http://localhost:3000/dashboard sans être connecté | Redirection vers `/login` |
+| 2 | Sur `/login`, attendre « Réussite » sur le widget Cloudflare, puis « Continuer avec Google » | Retour sur « Mes projets », avec votre nom en haut à droite |
+| 3 | Regarder le badge du tableau de bord | « 0 / 10 pages ce mois-ci » |
+| 4 | « Créer un projet », puis déposer un fichier PDF ou une image de plus de 10 Mo | Message d'erreur, rien n'est envoyé |
+| 5 | Déposer une capture PNG, JPG ou WEBP, attendre le widget, puis « Importer et lancer l'analyse » | Barre d'envoi jusqu'à 100 %, puis page du projet |
+| 6 | Suivre le statut du job | Étapes « récupération de l'image », « vérification », « analyse », « enregistrement », puis **Terminé** (100 %) |
+| 7 | Retour au tableau de bord | Projet « Terminé » ; quota « 1 / 10 » |
+| 8 | Arrêter le worker (`Ctrl + C` sur `pnpm dev`, puis relancer seulement `pnpm --filter web dev`) et lancer une analyse | « Service d'analyse indisponible », page non décomptée |
+
+Pour inspecter les données :
+- **Base de données :** `pnpm --filter web db:studio`, avec les tables `jobs` (statut, IR, coût) et `processed_callbacks` (messages reçus du worker).
+- **Stockage :** http://localhost:9001. L'image et le résultat se trouvent sous `users/<id>/projects/<projet>/`, et le résultat de chaque job dans `jobs/<job>/ir.json`.
+
+### Problèmes fréquents
+
+| Symptôme | Cause | Solution |
+|---|---|---|
+| « La connexion a échoué » sur `/login` | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` vides **dans `.env`** (et non `.env.example`) | Les remplir, puis redémarrer le serveur |
+| `redirect_uri_mismatch` chez Google | URI mal recopiée, ou réglage Google pas encore appliqué (jusqu'à quelques heures) | `http://localhost:3000/api/auth/callback/google`, puis patienter |
+| « Accès bloqué » chez Google | Compte absent des utilisateurs de test | Écran de consentement OAuth → Utilisateurs de test |
+| Le worker ne démarre pas : port 8000 occupé | Un autre serveur (Symfony…) utilise ce port | `WORKER_URL=http://localhost:8001` dans `.env` |
+| `pnpm test` : « Base de test injoignable » | Docker arrêté | `docker compose up -d` |
+| Le job reste « En attente » | Celery n'est pas lancé, ou Redis est arrêté | Vérifier `celery@... ready.` dans le terminal de `pnpm dev` |
+| `uv` introuvable | Terminal ouvert avant l'installation de uv | Fermer et rouvrir VS Code |
 
 ---
 
