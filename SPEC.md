@@ -43,7 +43,7 @@ L'utilisateur peut :
 - taille maximale : **10 Mo** ;
 - hauteur maximale : **6 000 px** ; pas de découpage en tuiles ;
 - les images plus larges que **1 920 px** sont redimensionnées (le ratio est conservé) ;
-- le navigateur envoie l'image **directement au stockage S3** par une URL présignée ; le serveur ne fait pas transiter le fichier ;
+- le navigateur envoie l'image **directement au stockage S3** par une URL présignée **PUT** (Cloudflare R2 ne gère pas le POST présigné) ; le serveur ne fait pas transiter le fichier. Il signe le type et la taille annoncés (≤ 10 Mo), puis vérifie la taille réelle de l'objet à la confirmation et supprime tout fichier non conforme ;
 - après l'envoi, le worker vérifie le **type réel** (magic bytes) et le **nombre de pixels** pour refuser les « bombes de décompression » ;
 - un message d'erreur clair s'affiche si le format, la taille ou les dimensions ne sont pas valides.
 
@@ -235,7 +235,7 @@ Objectif : valider la faisabilité **avant** de construire l'application.
 | Service IA | **Python 3.12 + FastAPI + Celery + Redis** |
 | Vision / génération | Modèle de vision (API Claude) avec sortie JSON structurée + OpenCV |
 | Contrôle qualité (hors ligne) | Playwright + SSIM + comparaison de layout, dans `spike/` puis en CI |
-| Stockage | Compatible S3 (MinIO en local, Cloudflare R2 en production) |
+| Stockage | Compatible S3 (RustFS en local, Cloudflare R2 en production) |
 | Anti-abus / suivi | Cloudflare Turnstile, Sentry, logs structurés |
 | Monorepo / dev | pnpm + Turborepo, Docker Compose |
 

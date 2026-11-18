@@ -134,7 +134,7 @@ je teste, et donne-moi les commandes à lancer et le résultat attendu :
 1. Monorepo : pnpm workspaces + Turborepo, scripts racine (dev, build, lint,
    typecheck, test), ESLint + Prettier, .editorconfig, .gitignore, .env.example.
 
-2. docker-compose.yml : PostgreSQL 16, Redis 7, MinIO (bucket créé
+2. docker-compose.yml : PostgreSQL 16, Redis 7, RustFS (stockage S3, bucket créé
    automatiquement), avec healthchecks.
 
 3. packages/schema : première version de ir.schema.json (page → sections →
@@ -157,8 +157,8 @@ je teste, et donne-moi les commandes à lancer et le résultat attendu :
      10 Mo max, case d'opt-in pour la conservation 12 mois), détail du projet
      (statut du job par polling toutes les 2 s).
 
-5. Upload : URL S3 signée générée par Nuxt (clé préfixée par l'identifiant
-   utilisateur) → le navigateur envoie l'image directement à MinIO → confirmation
+5. Upload : URL S3 présignée PUT générée par Nuxt (clé préfixée par l'identifiant
+   utilisateur) → le navigateur envoie l'image directement au stockage → confirmation
    → création du job → appel du worker POST /jobs. Contrôle d'accès sur chaque route.
 
 6. apps/worker : FastAPI avec GET /health et POST /jobs. Tâche Celery

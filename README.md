@@ -65,7 +65,7 @@ L'IA détecte automatiquement les sections de l'image (header, footer, hero, pro
 | File d'attente | **Redis** | Traitements longs, nouvelles tentatives, limiteur de débit, cache |
 | Vision / génération | **API Claude** (sortie JSON structurée) + **OpenCV** | Détection sans entraîner de modèle, rectangles recalés sur les bords |
 | Contrôle qualité | **Playwright** + SSIM + comparaison de layout | Score composite, calculé hors ligne dans le MVP (banc d'évaluation, CI) |
-| Stockage | **S3** (MinIO en local, Cloudflare R2 en production) | Images et ZIP |
+| Stockage | **S3** (RustFS en local, Cloudflare R2 en production) | Images et ZIP. RustFS remplace MinIO, archivé en avril 2026 |
 | Monorepo | **pnpm + Turborepo** | Code et types partagés |
 | Environnement de dev | **Docker Compose** | Tout se lance en une commande |
 
@@ -87,7 +87,7 @@ L'IA détecte automatiquement les sections de l'image (header, footer, hero, pro
     ▼        ▼ (navigateur)             │  Job 2 : génération │
 PostgreSQL  iframe sandbox              └─────────┬───────────┘
             (domaine séparé)                      ▼
-                                         S3 / R2 / MinIO
+                                         S3 / R2 / RustFS
                                   (clés préfixées par utilisateur)
 ```
 
@@ -197,35 +197,42 @@ git clone <url-du-depot> ai-design-to-code
 cd ai-design-to-code
 cp .env.example .env              # remplir les clés
 pnpm install
-docker compose up -d              # PostgreSQL, Redis, MinIO
+docker compose up -d              # PostgreSQL, Redis, RustFS (S3) + création du bucket
 pnpm --filter web db:migrate
 pnpm dev
 ```
 
 - Application web : http://localhost:3000
 - Worker (API) : http://localhost:8000/docs
-- MinIO (stockage) : http://localhost:9001
+- RustFS (console du stockage) : http://localhost:9001 — identifiants : `S3_ACCESS_KEY` / `S3_SECRET_KEY` du `.env`
 
-### Variables d'environnement principales
+`docker compose ps` doit afficher `postgres`, `redis` et `s3` en état **healthy**, et `s3-init` en **Exited (0)** (il crée le bucket puis s'arrête).
+
+### Variables d'environnement
+
+La liste complète, commentée, est dans [.env.example](./.env.example). Les principales :
 
 ```
 DATABASE_URL=postgres://app:app@localhost:5432/app
-REDIS_URL=redis://localhost:6379
+DATABASE_URL_TEST=postgres://app:app@localhost:5432/app_test
+REDIS_URL=redis://localhost:6379/0
 S3_ENDPOINT=http://localhost:9000
 S3_BUCKET=designs
-S3_ACCESS_KEY=minio
-S3_SECRET_KEY=minio123
+S3_ACCESS_KEY=devaccesskey
+S3_SECRET_KEY=devsecretkey123
 WORKER_URL=http://localhost:8000
+WEB_URL=http://localhost:3000
 INTERNAL_CALLBACK_SECRET=a-changer
-ANTHROPIC_API_KEY=
 BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=http://localhost:3000
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-TURNSTILE_SITE_KEY=
-TURNSTILE_SECRET_KEY=
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 SENTRY_DSN=
 PREVIEW_ORIGIN=http://localhost:3001
 FREE_PAGES_PER_MONTH=10
+ANTHROPIC_API_KEY=
 ```
 
 ---

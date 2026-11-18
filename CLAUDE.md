@@ -18,7 +18,7 @@ Un SaaS qui analyse une image d'interface (capture d'écran, maquette), détecte
 - **Service IA :** Python 3.12 + FastAPI + Celery + Redis, géré avec uv
 - **IA :** modèle de vision (API Claude) avec sortie JSON structurée + OpenCV
 - **Contrôle qualité :** Playwright + score composite (SSIM + layout), calculé hors ligne dans le MVP
-- **Stockage :** compatible S3 (MinIO en local, Cloudflare R2 en production)
+- **Stockage :** compatible S3 (RustFS en local, Cloudflare R2 en production). Upload par **URL présignée PUT** uniquement : R2 ne gère pas le POST présigné
 - **Monorepo :** pnpm workspaces + Turborepo · **Environnement de dev :** Docker Compose
 
 ⚠️ **Ne pas confondre :** l'interface de NOTRE application utilise **Tailwind**. Le **code généré pour les utilisateurs** utilise **Bootstrap 5.3**. Ne jamais mélanger les deux.
@@ -70,7 +70,7 @@ Un SaaS qui analyse une image d'interface (capture d'écran, maquette), détecte
 - **Après chaque étape :** résume ce qui a changé, puis donne les commandes à lancer et le résultat attendu.
 
 ## Commandes
-- `docker compose up -d` : PostgreSQL, Redis, MinIO
+- `docker compose up -d` : PostgreSQL, Redis, RustFS (S3)
 - `pnpm dev` : web (http://localhost:3000) + worker (http://localhost:8000)
 - `pnpm build` · `pnpm lint` · `pnpm typecheck` · `pnpm test`
 - `pnpm schema:gen` : régénérer les types depuis `ir.schema.json`
