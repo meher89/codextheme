@@ -19,14 +19,22 @@ if (user.value) {
   await navigateTo(redirectTo.value, { replace: true })
 }
 
+const turnstile = useTemplateRef<{ reset: () => void }>('turnstile')
+const captchaToken = ref<string | null>(null)
 const pending = ref(false)
 
+function resetCaptcha() {
+  captchaToken.value = null
+  turnstile.value?.reset()
+}
+
 async function onSignIn() {
+  if (!captchaToken.value) return
   pending.value = true
-  try {
-    await signInWithGoogle(redirectTo.value)
-  } catch {
+  const started = await signInWithGoogle(redirectTo.value, captchaToken.value).catch(() => false)
+  if (!started) {
     pending.value = false
+    resetCaptcha()
     toast.error(t('login.error'))
   }
 }
@@ -39,8 +47,22 @@ async function onSignIn() {
         <CardTitle as="h1">{{ t('login.title') }}</CardTitle>
         <CardDescription>{{ t('login.description') }}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <Button class="w-full" size="lg" type="button" :disabled="pending" @click="onSignIn">
+      <CardContent class="space-y-4">
+        <ClientOnly>
+          <TurnstileWidget
+            ref="turnstile"
+            @verified="captchaToken = $event"
+            @expired="captchaToken = null"
+            @error="toast.error(t('login.captchaError'))"
+          />
+        </ClientOnly>
+        <Button
+          class="w-full"
+          size="lg"
+          type="button"
+          :disabled="pending || !captchaToken"
+          @click="onSignIn"
+        >
           {{ pending ? t('login.redirecting') : t('login.google') }}
         </Button>
       </CardContent>

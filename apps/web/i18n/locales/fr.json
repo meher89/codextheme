@@ -29,16 +29,24 @@
     "description": "Connectez-vous avec votre compte Google pour accéder à vos projets.",
     "google": "Continuer avec Google",
     "redirecting": "Redirection vers Google…",
-    "error": "La connexion a échoué. Réessayez dans quelques instants."
+    "error": "La connexion a échoué. Réessayez dans quelques instants.",
+    "captchaError": "La vérification anti-robots n'a pas pu se charger. Rechargez la page."
   },
   "dashboard": {
     "title": "Mes projets",
     "empty": "Vous n'avez encore aucun projet.",
-    "create": "Créer un projet"
+    "create": "Créer un projet",
+    "quota": "{used} / {limit} pages ce mois-ci",
+    "quotaReachedTitle": "Quota mensuel atteint",
+    "quotaReached": "Vous avez utilisé toutes vos pages gratuites de ce mois. Le quota se renouvelle le 1er du mois."
   },
   "newProject": {
     "title": "Nouveau projet",
-    "description": "Importez l'image de l'interface à transformer en code."
+    "description": "Importez l'image de l'interface à transformer en code.",
+    "consent": {
+      "label": "J'accepte que l'image et mes corrections soient conservées 12 mois pour améliorer la détection.",
+      "help": "Facultatif. Sans votre accord, l'image est supprimée après 30 jours. Vous pouvez changer d'avis à tout moment."
+    }
   },
   "project": {
     "title": "Projet",

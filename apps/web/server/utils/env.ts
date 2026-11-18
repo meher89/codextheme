@@ -8,6 +8,8 @@ const serverEnvSchema = z.object({
   BETTER_AUTH_URL: z.url(),
   GOOGLE_CLIENT_ID: z.string().min(1, 'GOOGLE_CLIENT_ID manquant (voir README)'),
   GOOGLE_CLIENT_SECRET: z.string().min(1, 'GOOGLE_CLIENT_SECRET manquant (voir README)'),
+  TURNSTILE_SECRET_KEY: z.string().min(1, 'TURNSTILE_SECRET_KEY manquant (voir .env.example)'),
+  FREE_PAGES_PER_MONTH: z.coerce.number().int().positive().default(10),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>

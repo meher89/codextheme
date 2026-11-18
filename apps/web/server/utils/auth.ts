@@ -1,5 +1,6 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { captcha } from 'better-auth/plugins'
 import type { H3Event } from 'h3'
 
 function createAuth() {
@@ -16,6 +17,15 @@ function createAuth() {
         clientSecret: env.GOOGLE_CLIENT_SECRET,
       },
     },
+    plugins: [
+      // Anti-robots : la connexion (qui crée le compte la première fois) exige un jeton Turnstile,
+      // envoyé dans l'en-tête x-captcha-response.
+      captcha({
+        provider: 'cloudflare-turnstile',
+        secretKey: env.TURNSTILE_SECRET_KEY,
+        endpoints: ['/sign-in/social'],
+      }),
+    ],
   })
 }
 

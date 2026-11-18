@@ -291,7 +291,7 @@ Objectif : valider la faisabilité **avant** de construire l'application.
 À rédiger avant la bêta :
 - **Conditions générales d'utilisation (CGU)** : droits de l'utilisateur sur les images importées (captures de sites tiers, droit d'auteur), usage du code généré, limites de responsabilité.
 - **Politique de confidentialité** : données collectées, durées de conservation (30 jours / 12 mois), envoi des images à un fournisseur d'IA situé hors de l'UE, droits RGPD.
-- **DPA (accords de traitement des données)** avec les sous-traitants : Anthropic, hébergeur, fournisseur de stockage (Cloudflare), Sentry.
+- **DPA (accords de traitement des données)** avec les sous-traitants : Anthropic, hébergeur, Cloudflare (stockage R2 et anti-robots Turnstile, dont le script est chargé dans le navigateur), Google (connexion OAuth), Sentry (configuré sans données personnelles).
 - **Recueil du consentement** : case d'opt-in explicite, non cochée par défaut, retirable à tout moment, avec trace horodatée en base.
 
 ---

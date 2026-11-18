@@ -7,8 +7,14 @@ export async function useCurrentUser() {
   return { user }
 }
 
-export async function signInWithGoogle(callbackURL: string) {
-  await authClient.signIn.social({ provider: 'google', callbackURL })
+// Renvoie true si la redirection vers Google a démarré, false si le serveur a refusé (ex. captcha).
+export async function signInWithGoogle(callbackURL: string, captchaToken: string) {
+  const { error } = await authClient.signIn.social({
+    provider: 'google',
+    callbackURL,
+    fetchOptions: { headers: { 'x-captcha-response': captchaToken } },
+  })
+  return !error
 }
 
 export async function signOut() {
