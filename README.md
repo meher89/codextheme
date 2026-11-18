@@ -183,12 +183,26 @@ Règles : HTML5 sémantique, Bootstrap 5.3 par CDN avec `bootstrap.bundle.js` po
 ## Installation
 
 ### Prérequis
-- Node.js 22+ et pnpm 9+
-- Python 3.12+ et [uv](https://github.com/astral-sh/uv)
+- Node.js 22+ et pnpm 12+
+- Python 3.12+ et [uv](https://github.com/astral-sh/uv) (Windows : `winget install astral-sh.uv`)
 - Docker Desktop
-- Une clé API Anthropic ([console.anthropic.com](https://console.anthropic.com))
-- Un client OAuth Google (console Google Cloud)
-- Des clés Cloudflare Turnstile (des clés de test existent pour le développement)
+- Une clé API Anthropic ([console.anthropic.com](https://console.anthropic.com)) — à partir de la phase 2
+- Un client OAuth Google (voir ci-dessous)
+- Des clés Cloudflare Turnstile : les clés de test de `.env.example` suffisent en développement
+
+### Client OAuth Google (connexion)
+
+Sans lui, personne ne peut se connecter, même en local (il n'y a volontairement pas de connexion de secours).
+
+1. [Console Google Cloud](https://console.cloud.google.com/) → créer ou choisir un projet.
+2. **API et services → Écran de consentement OAuth** : type « Externe », s'ajouter comme utilisateur de test.
+3. **Identifiants → Créer des identifiants → ID client OAuth**, type « Application Web ».
+4. **URI de redirection autorisés** : `http://localhost:3000/api/auth/callback/google`
+   (en production : `https://<domaine>/api/auth/callback/google`).
+5. Copier l'ID et le secret dans `.env` : `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET`.
+
+Générer aussi des secrets aléatoires pour `BETTER_AUTH_SECRET` et `INTERNAL_CALLBACK_SECRET` :
+`node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
 
 ### Démarrage
 

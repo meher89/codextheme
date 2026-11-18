@@ -7,6 +7,7 @@
     "dashboard": "Tableau de bord",
     "newProject": "Nouveau projet",
     "login": "Se connecter",
+    "logout": "Se déconnecter",
     "mainLabel": "Navigation principale"
   },
   "footer": {
@@ -26,7 +27,9 @@
   "login": {
     "title": "Connexion",
     "description": "Connectez-vous avec votre compte Google pour accéder à vos projets.",
-    "google": "Continuer avec Google"
+    "google": "Continuer avec Google",
+    "redirecting": "Redirection vers Google…",
+    "error": "La connexion a échoué. Réessayez dans quelques instants."
   },
   "dashboard": {
     "title": "Mes projets",

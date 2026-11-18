@@ -14,6 +14,11 @@ export default defineNuxtConfig({
 
   typescript: {
     strict: true,
+    // Fait vérifier aussi les fichiers d'outillage lancés hors de Nuxt.
+    nodeTsConfig: {
+      include: ['../drizzle.config.ts'],
+      compilerOptions: { types: ['node'] },
+    },
   },
 
   // Interface en français uniquement pour le MVP ; l'anglais s'ajoutera ici plus tard.

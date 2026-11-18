@@ -1,0 +1,26 @@
+import { z } from 'zod'
+
+// Variables d'environnement du serveur, validées au premier usage.
+// Une valeur manquante produit une erreur claire au lieu d'un comportement silencieux.
+const serverEnvSchema = z.object({
+  DATABASE_URL: z.url(),
+  BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET doit faire au moins 32 caractères'),
+  BETTER_AUTH_URL: z.url(),
+  GOOGLE_CLIENT_ID: z.string().min(1, 'GOOGLE_CLIENT_ID manquant (voir README)'),
+  GOOGLE_CLIENT_SECRET: z.string().min(1, 'GOOGLE_CLIENT_SECRET manquant (voir README)'),
+})
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>
+
+let cached: ServerEnv | undefined
+
+export function useServerEnv(): ServerEnv {
+  if (!cached) {
+    const result = serverEnvSchema.safeParse(process.env)
+    if (!result.success) {
+      throw new Error(`Configuration invalide dans .env :\n${z.prettifyError(result.error)}`)
+    }
+    cached = result.data
+  }
+  return cached
+}

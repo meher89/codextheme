@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { t } = useI18n()
+const { user } = await useCurrentUser()
 
 useHead({ title: '' })
 
@@ -12,7 +13,7 @@ const steps = ['upload', 'detect', 'edit', 'export'] as const
       <h1 class="text-4xl font-bold tracking-tight">{{ t('home.title') }}</h1>
       <p class="mx-auto max-w-2xl text-lg text-muted-foreground">{{ t('app.tagline') }}</p>
       <Button size="lg" as-child>
-        <NuxtLink to="/login">{{ t('home.cta') }}</NuxtLink>
+        <NuxtLink :to="user ? '/dashboard' : '/login'">{{ t('home.cta') }}</NuxtLink>
       </Button>
     </section>
 
