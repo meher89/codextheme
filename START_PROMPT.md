@@ -2,6 +2,7 @@
 
 Collez ces prompts **un par un** dans Claude Code (VS Code), dans l'ordre.
 Avant de commencer : `CLAUDE.md`, `SPEC.md` et `README.md` sont à la racine du projet.
+Les décisions du MVP et les questions encore ouvertes sont dans `SPEC.md` (§ 4 et § 9).
 
 **Avant chaque prompt :**
 - tapez `/clear` pour repartir d'une session propre ;
@@ -30,18 +31,23 @@ N'écris aucun code et ne modifie aucun fichier. Attends ma réponse.
 **Ensuite :** répondez à ses questions, puis collez :
 
 ```
-Mets à jour SPEC.md avec mes réponses (retire les [À confirmer] qui sont réglés).
-Applique aussi dans README.md et CLAUDE.md les améliorations que j'ai acceptées.
-Montre-moi un résumé des changements, puis commite avec un message clair.
+Mets à jour SPEC.md, README.md, CLAUDE.md et START_PROMPT.md avec mes décisions.
+Retire les [À confirmer] réglés et garde les autres dans « Questions ouvertes ».
+Montre-moi d'abord ton plan des modifications. Après ma validation, applique-les
+et commite avec un message clair.
 ```
+
+> ✅ Cette étape est faite : les décisions sont dans SPEC.md (voir § 9 pour les questions encore ouvertes).
 
 ---
 
 ## PROMPT 2 — Prototype IA (Phase 0)
 
-> Avant ce prompt : créez le dossier `spike/samples/`, ajoutez-y 10 à 20 captures
-> d'écran de vrais sites (e-commerce, landing page, connexion, tableau de bord…),
+> Avant ce prompt : créez le dossier `spike/samples/`, ajoutez-y les 20 captures
+> du jeu de test (15 pages e-commerce + 5 pages génériques : landing, connexion),
 > et préparez votre clé API Anthropic (console.anthropic.com).
+> Pour mesurer la précision des rectangles, dessinez à la main la référence
+> (`spike/samples/<image>.ref.json`) d'au moins 5 images.
 
 ```
 Crée une branche feature/spike-ia.
@@ -53,26 +59,38 @@ code simple et lisible, sans architecture complexe.
 Dans le dossier /spike, crée un projet Python (géré avec uv) qui contient :
 
 1. detect.py
+   - redimensionne l'image à 1 920 px de large si besoin (pas de tuiles) ;
    - envoie chaque image de spike/samples à l'API Claude (modèle de vision) ;
    - demande les sections en JSON, selon SPEC.md § 2 étape 2 : catégorie, nom,
      x, y, largeur, hauteur, confiance, éléments enfants, design tokens ;
    - valide le JSON avec Pydantic ; si invalide, relance avec l'erreur (2 fois max) ;
+   - recale les rectangles sur les vrais bords avec OpenCV (garde les coordonnées
+     avant et après pour comparer) ;
    - dessine les rectangles avec leur nom sur une copie de l'image (spike/output/) ;
    - enregistre le JSON à côté de l'image.
 
 2. generate.py
+   - étape préalable : produit tokens.css à partir des design tokens ;
    - pour chaque section détectée : recadre l'image, puis demande à l'IA le code
-     HTML5 + Bootstrap 5.3 + CSS selon les règles de CLAUDE.md ;
+     HTML5 + Bootstrap 5.3 + CSS selon les règles de CLAUDE.md (var(--…) obligatoire,
+     classes BEM préfixées, bootstrap.bundle.js seulement, pas de JS sur mesure,
+     pas de placeholders) ;
+   - vérifie la sortie (pas de style=, pas de couleur codée en dur, pas de script
+     non autorisé) et relance avec l'erreur si besoin ;
    - écrit un fichier par composant (components/header.html, css/components/header.css…) ;
-   - crée un index.html qui assemble tous les composants.
+   - crée un index.html où les composants sont INSÉRÉS (pas chargés par fetch).
 
 3. compare.py
    - affiche le résultat avec Playwright, prend une capture d'écran ;
-   - calcule un score de similarité (SSIM) avec l'image d'origine.
+   - calcule le score composite : SSIM (image réduite, niveaux de gris) + similarité
+     de layout (boîtes du DOM vs éléments détectés) ;
+   - mesure aussi l'IoU des rectangles avec les références .ref.json.
 
 4. report.py
    - produit un tableau récapitulatif : image, nombre de sections détectées,
-     temps, coût estimé, score de similarité.
+     IoU avant/après OpenCV, temps de détection et de génération, tokens et coût
+     estimé (avec et sans prompt caching), relances nécessaires, score composite ;
+   - propose un plafond de coût par page et une pondération du score composite.
 
 Règles :
 - les prompts envoyés à l'IA sont dans spike/prompts/detect.v1.md et generate.v1.md ;
@@ -93,7 +111,7 @@ Propose 3 façons d'améliorer la détection et la génération, compare-les
 Relance le rapport et compare v1 et v2.
 ```
 
-✅ **Passez à la suite uniquement quand les résultats sont satisfaisants.**
+✅ **Passez à la suite uniquement quand les résultats sont satisfaisants.** À la fin de la phase 0, répondez aux questions Q2, Q3, Q4 et Q6 de SPEC.md § 9 (plafond de coût, score composite, seuil de détection, Celery ou arq).
 
 ---
 
@@ -124,24 +142,36 @@ je teste, et donne-moi les commandes à lancer et le résultat attendu :
    prototype /spike. Script schema:gen qui génère les types TypeScript + Zod et
    les modèles Pydantic. Ajoute un exemple de JSON.
 
-4. apps/web : Nuxt 4 + TypeScript strict + Tailwind + shadcn-vue + Pinia.
-   - Drizzle avec les tables users, projects, jobs (statut, clé de l'image,
-     clé du ZIP, JSON IR en JSONB, version du prompt, score qualité, erreur, dates).
-   - Better Auth (email + Google).
-   - Pages : accueil, connexion / inscription, tableau de bord (liste des projets),
+4. apps/web : Nuxt 4 + TypeScript strict + Tailwind + shadcn-vue + Pinia +
+   @nuxtjs/i18n (interface en français uniquement).
+   - Drizzle avec les tables users, projects, jobs (type : detection ou generation,
+     statut, clé de l'image, clé du ZIP, JSON IR en JSONB, irVersion, version du
+     prompt, tokens consommés, coût, erreur, dates), usage mensuel (quota) et
+     consentements (opt-in horodaté).
+   - Better Auth avec Google OAuth uniquement.
+   - Turnstile à l'inscription et au lancement d'un job ; quota de
+     10 pages par mois vérifié côté serveur.
+   - Sentry et logs structurés.
+   - Pages : accueil, connexion Google, tableau de bord (liste des projets),
      nouveau projet (upload par glisser-déposer avec aperçu, PNG/JPG/WEBP,
-     20 Mo max), détail du projet (statut du job en temps réel avec SSE).
+     10 Mo max, case d'opt-in pour la conservation 12 mois), détail du projet
+     (statut du job par polling toutes les 2 s).
 
-5. Upload : URL S3 signée générée par Nuxt → le navigateur envoie l'image
-   directement à MinIO → création du job → appel du worker POST /jobs.
+5. Upload : URL S3 signée générée par Nuxt (clé préfixée par l'identifiant
+   utilisateur) → le navigateur envoie l'image directement à MinIO → confirmation
+   → création du job → appel du worker POST /jobs. Contrôle d'accès sur chaque route.
 
 6. apps/worker : FastAPI avec GET /health et POST /jobs. Tâche Celery
-   process_job qui, pour l'instant, télécharge l'image, simule les étapes avec
-   des mises à jour de progression, écrit un ZIP factice sur S3, puis appelle le
-   callback interne signé de Nuxt.
+   process_job sur la file « llm » (visibility_timeout configuré) qui, pour
+   l'instant, télécharge l'image, vérifie magic bytes et nombre de pixels, simule
+   les étapes avec des mises à jour de progression, écrit un ZIP factice sur S3,
+   puis appelle le callback interne de Nuxt : signé (horodatage + nonce),
+   idempotent, relancé avec délai croissant. Le résultat est écrit sur S3 avant
+   le callback.
 
-7. Tests : un test Vitest pour l'API des jobs, un test pytest pour la tâche
-   Celery. Ajoute une section « Comment vérifier » dans README.md.
+7. Tests : un test Vitest pour l'API des jobs (dont le rejeu d'un callback et le
+   dépassement de quota), un test pytest pour la tâche Celery. Ajoute une section
+   « Comment vérifier » dans README.md.
 
 Règles :
 - respecte strictement CLAUDE.md ;
@@ -157,10 +187,10 @@ Règles :
 
 | Phase | Prompt court |
 |---|---|
-| 2 | `Intègre le prototype /spike dans apps/worker (pipeline/detect.py) selon SPEC.md § 2 étape 2. Plan d'abord.` |
-| 3 | `Construis l'éditeur visuel des zones avec vue-konva selon SPEC.md § 2 étape 3. Plan d'abord.` |
-| 4 | `Intègre la génération Bootstrap et le contrôle qualité dans le worker selon SPEC.md § 2 étape 4. Plan d'abord.` |
-| 5 | `Construis la prévisualisation et l'export ZIP selon SPEC.md § 2 étapes 5 et 6. Plan d'abord.` |
+| 2 | `Intègre le prototype /spike dans apps/worker (Job 1, pipeline/detect.py) selon SPEC.md § 2 étape 2, avec le budget d'appels, le limiteur Redis, le cache par hash et le prompt caching. Plan d'abord.` |
+| 3 | `Construis l'éditeur visuel des zones avec vue-konva selon SPEC.md § 2 étape 3 (périmètre MVP : sans sélection multiple ni aperçu recadré, avec annuler/rétablir). Plan d'abord.` |
+| 4 | `Intègre la génération Bootstrap (Job 2) dans le worker selon SPEC.md § 2 étape 4 : tokens de page, vérifications automatiques de la sortie, pas de contrôle qualité en ligne. Plan d'abord.` |
+| 5 | `Construis la prévisualisation sandbox (domaine séparé, CSP stricte), Monaco en lecture seule, la régénération avec consigne et l'export ZIP selon SPEC.md § 2 étapes 5 et 6. Plan d'abord.` |
 | 6 | `Relis tout le projet comme un expert sécurité et performance. Liste les problèmes par priorité, sans rien modifier.` |
 
 ---

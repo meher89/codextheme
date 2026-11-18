@@ -1,29 +1,30 @@
 # AI Design to Code Generator
 
-Plateforme SaaS qui transforme une **image d'interface** (capture d'écran, maquette, design) en **code HTML5 + Bootstrap 5.3 + CSS + JavaScript**, découpé en composants réutilisables et organisé en fichiers et dossiers.
+Plateforme SaaS qui transforme une **image d'interface** (capture d'écran, maquette, design) en **code HTML5 + Bootstrap 5.3 + CSS**, découpé en composants réutilisables et organisé en fichiers et dossiers. Cible prioritaire : les agences et intégrateurs **e-commerce** (PrestaShop à moyen terme).
 
-L'IA détecte automatiquement les sections de l'image (header, footer, hero, product card, modal, formulaire…). L'utilisateur peut corriger les zones dans un éditeur visuel, puis télécharger le code généré en ZIP.
+L'IA détecte automatiquement les sections de l'image (header, footer, hero, product card, product list, cart, modal…). L'utilisateur peut corriger les zones dans un éditeur visuel, puis télécharger le code généré en ZIP.
 
-> 📄 Cahier des charges complet : [SPEC.md](./SPEC.md)
+> 📄 Cahier des charges complet (référence, détails et critères d'acceptation) : [SPEC.md](./SPEC.md)
 > 🤖 Règles pour Claude Code : [CLAUDE.md](./CLAUDE.md)
+> 🚀 Prompts de démarrage : [START_PROMPT.md](./START_PROMPT.md)
 
 ---
 
 ## Fonctionnement
 
 ```
-1. Import         2. Analyse IA        3. Correction         4. Génération        5. Export
+1. Import         2. Détection         3. Correction         4. Génération        5. Export
 ┌─────────┐      ┌─────────────┐      ┌──────────────┐      ┌──────────────┐     ┌────────┐
-│  Image  │ ───► │ Détection   │ ───► │ Éditeur      │ ───► │ HTML +       │ ──► │  ZIP   │
-│ PNG/JPG │      │ des sections│      │ visuel       │      │ Bootstrap    │     │        │
-│  WEBP   │      │ (JSON)      │      │ (rectangles) │      │ par composant│     │        │
+│  Image  │ ───► │ Job 1       │ ───► │ Éditeur      │ ───► │ Job 2        │ ──► │  ZIP   │
+│ PNG/JPG │      │ Sections    │      │ visuel       │      │ HTML +       │     │        │
+│  WEBP   │      │ (JSON, IR)  │      │ (rectangles) │      │ Bootstrap    │     │        │
 └─────────┘      └─────────────┘      └──────────────┘      └──────────────┘     └────────┘
-                                                                   │
-                                                          contrôle qualité
-                                                       (rendu + comparaison)
+                  (worker)            (utilisateur)          (worker)
 ```
 
-**Composants détectés :** Header / Navbar, Footer, Sidebar, Hero, Banner, Popup / Modal, Formulaire, Bouton, Login / Register, Product Card, Product List, Product Details, Product Gallery, Shopping Cart, sections personnalisées.
+**Composants détectés :** Header / Navbar, Footer, Sidebar, Hero, Banner, Popup / Modal, Formulaire, Bouton, Login / Register, Product Card, Product List, Product Details, Product Gallery, Shopping Cart, sections personnalisées. **Priorité du MVP :** header, footer, hero, product card, product list, cart, modal.
+
+**Limites du MVP :** image de 10 Mo maximum, 6 000 px de haut maximum (redimensionnée si plus large que 1 920 px), 10 pages gratuites par utilisateur et par mois, connexion Google uniquement, interface en français.
 
 ---
 
@@ -31,18 +32,18 @@ L'IA détecte automatiquement les sections de l'image (header, footer, hero, pro
 
 | Phase | Objectif | Statut |
 |---|---|---|
-| 0 | Prototype IA : détection + génération sur 20 images de test | ⏳ |
-| 1 | Fondations : monorepo, Docker, authentification, upload, file d'attente | ⏳ |
-| 2 | Détection IA des sections → JSON validé | ⏳ |
-| 3 | Éditeur visuel des zones (sélection, renommage, ajout, suppression, redimensionnement) | ⏳ |
-| 4 | Génération HTML + Bootstrap par composant + contrôle qualité | ⏳ |
-| 5 | Prévisualisation (responsive, côte à côte) + export ZIP | ⏳ |
-| 6 | Bêta utilisateurs | ⏳ |
+| 0 | Prototype IA (`spike/`) sur 20 captures (15 e-commerce + 5 génériques) : précision des rectangles, coût et temps par page, score composite, prompt caching | ⏳ |
+| 1 | Fondations : monorepo, Docker, connexion Google, upload présigné, file d'attente, Sentry | ⏳ |
+| 2 | Job 1 : détection IA des sections → JSON validé, ajustement OpenCV | ⏳ |
+| 3 | Éditeur visuel des zones (sélection, renommage, changement de catégorie, ajout, suppression, déplacement, redimensionnement, annuler / rétablir) | ⏳ |
+| 4 | Job 2 : tokens de page, génération HTML + Bootstrap par composant, vérifications automatiques | ⏳ |
+| 5 | Prévisualisation sandbox (responsive, côte à côte), code en lecture seule, régénération avec consigne, export ZIP | ⏳ |
+| 6 | Bêta utilisateurs (CGU, politique de confidentialité, DPA et hébergement décidés avant) | ⏳ |
 | 7 | Paiements Stripe (crédits) | 🔜 |
 | 8 | Thèmes PrestaShop (base Classic) | 🔜 |
 | 9 | Import Figma (API Figma) | 🔜 |
 
-**MVP = phases 0 à 5.**
+**MVP = phases 0 à 5.** Les décisions encore ouvertes sont listées dans [SPEC.md § 9](./SPEC.md).
 
 ---
 
@@ -55,19 +56,21 @@ L'IA détecte automatiquement les sections de l'image (header, footer, hero, pro
 | État | **Pinia** | Store officiel de Vue |
 | Validation | **Zod** | Valide les entrées de l'API et les réponses de l'IA |
 | Éditeur de zones | **Konva.js (vue-konva)** | Rectangles interactifs sur l'image (déplacer, redimensionner) |
-| Éditeur de code | **Monaco Editor** | Le même éditeur que VS Code |
+| Affichage du code | **Monaco Editor** (lecture seule dans le MVP) | Le même éditeur que VS Code : coloration, copie |
 | Base de données | **PostgreSQL + Drizzle ORM** | Fiable. JSONB pour stocker le JSON de l'IA |
-| Authentification | **Better Auth** | Gratuit, auto-hébergé, compatible Nuxt |
+| Authentification | **Better Auth** (Google OAuth dans le MVP) | Gratuit, auto-hébergé, compatible Nuxt |
+| Anti-abus | **Cloudflare Turnstile** | Limite les bots sur le plan gratuit |
+| Suivi des erreurs | **Sentry** + logs structurés | Erreurs et coût par job visibles dès le MVP |
 | Service IA | **Python 3.12 + FastAPI + Celery** | Les outils d'IA et d'image sont en Python |
-| File d'attente | **Redis** | Traitements longs, nouvelles tentatives, progression |
-| Vision / génération | **API Claude** (sortie JSON structurée) + **OpenCV** | Détection sans entraîner de modèle |
-| Contrôle qualité | **Playwright** + comparaison d'images (SSIM) | Score de qualité automatique |
+| File d'attente | **Redis** | Traitements longs, nouvelles tentatives, limiteur de débit, cache |
+| Vision / génération | **API Claude** (sortie JSON structurée) + **OpenCV** | Détection sans entraîner de modèle, rectangles recalés sur les bords |
+| Contrôle qualité | **Playwright** + SSIM + comparaison de layout | Score composite, calculé hors ligne dans le MVP (banc d'évaluation, CI) |
 | Stockage | **S3** (MinIO en local, Cloudflare R2 en production) | Images et ZIP |
 | Monorepo | **pnpm + Turborepo** | Code et types partagés |
 | Environnement de dev | **Docker Compose** | Tout se lance en une commande |
 
 > ⚠️ **Tailwind** sert à l'interface de **notre application**.
-> **Bootstrap 5.3** est utilisé pour le **code généré pour nos utilisateurs**.
+> **Bootstrap 5.3** (par CDN) est utilisé pour le **code généré pour nos utilisateurs**.
 
 ---
 
@@ -78,32 +81,46 @@ L'IA détecte automatiquement les sections de l'image (header, footer, hero, pro
 │   Nuxt (web)     │ ─────────────────► │  FastAPI (worker)   │
 │  interface + API │                    │        │            │
 │  gère la base    │ ◄──── callback ─── │        ▼            │
-└────────┬─────────┘  (statut, résultat)│  Celery + Redis     │
-         │                              │  détection → JSON → │
-         ▼                              │  génération →       │
-    PostgreSQL                          │  contrôle → ZIP     │
-                                        └─────────┬───────────┘
-                                                  ▼
+└───┬────────┬─────┘  (signé, idempotent)│  Celery + Redis     │
+    │        │                          │  file « llm »       │
+    │        │ polling 2 s              │  Job 1 : détection  │
+    ▼        ▼ (navigateur)             │  Job 2 : génération │
+PostgreSQL  iframe sandbox              └─────────┬───────────┘
+            (domaine séparé)                      ▼
                                          S3 / R2 / MinIO
+                                  (clés préfixées par utilisateur)
 ```
 
 **Principes :**
-- **Un seul format central (IR)** : chaque image devient un JSON (sections, positions, design tokens) défini dans `packages/schema/ir.schema.json`. Tous les générateurs partent de ce JSON (Bootstrap aujourd'hui, PrestaShop ou Figma plus tard).
-- **Seule l'application Nuxt accède à la base de données.** Le worker renvoie ses résultats par un callback interne signé.
-- **Le worker est sans état** : il lit et écrit uniquement sur S3.
+- **Un seul format central (IR)** : chaque image devient un JSON défini dans `packages/schema/ir.schema.json`, avec un champ `irVersion` et des migrations. Tous les générateurs partent de ce JSON.
+- **Seule l'application Nuxt accède à la base de données.** Le worker renvoie ses résultats par un callback interne.
+- **Le worker est sans état** : il lit et écrit sur S3 ; Redis ne sert qu'à la file, au limiteur et au cache.
+- **Deux jobs séparés** : détection (Job 1), puis génération (Job 2) après la correction par l'utilisateur.
+- **Deux files Celery** : `llm` (utilisée dans le MVP) et `render` (rendu Playwright, après le MVP), avec `visibility_timeout` configuré.
+- **Callback fiable** : le résultat est écrit sur S3 **avant** le callback, qui est signé (horodatage + nonce), idempotent et relancé en cas d'échec.
+- **Progression** : polling toutes les 2 secondes pendant un job.
+- **Maîtrise des coûts IA** : budget d'appels par job, limiteur Redis, cache par hash d'image, prompt caching, quotas par utilisateur.
+- **Le code généré est non fiable** : filtré à la sortie, puis affiché dans une iframe `sandbox` sur un domaine séparé avec une CSP stricte.
 - **La génération se fait composant par composant**, ce qui améliore la qualité et permet de régénérer un seul composant.
-- **La progression s'affiche en temps réel** (Server-Sent Events).
 
 ---
 
 ## Pipeline IA (worker)
 
-1. **Prétraitement** : redimensionnement, découpage des images très hautes en tuiles
-2. **Détection** : le modèle de vision renvoie les sections en JSON, validé par le schéma
-3. **Correction** : l'utilisateur ajuste les zones dans l'éditeur
-4. **Génération** : un appel par composant (image recadrée + JSON) → HTML + Bootstrap + CSS + JS
-5. **Contrôle qualité** : Playwright affiche le rendu, le capture et le compare à l'original. Les composants faibles sont relancés
-6. **Export** : formatage Prettier → dossier → ZIP → S3
+**Job 1 — Détection**
+1. **Contrôle et prétraitement** : magic bytes, nombre de pixels, redimensionnement à 1 920 px de large
+2. **Détection** : le modèle de vision renvoie les sections en JSON, validé par le schéma (2 relances maximum)
+3. **Ajustement** : les rectangles sont recalés avec OpenCV sur les vrais bords
+
+*Correction : l'utilisateur ajuste les zones dans l'éditeur (dans l'application, pas dans le worker).*
+
+**Job 2 — Génération**
+1. **Tokens de page** : produit `tokens.css` à partir des design tokens
+2. **Génération** : un appel par composant (image recadrée + JSON + `tokens.css`) → HTML + Bootstrap + CSS
+3. **Vérifications automatiques** : pas de `style=`, pas de couleur codée en dur, pas de script non autorisé, domaines limités au CDN Bootstrap ; relance avec l'erreur dans la limite du budget d'appels
+4. **Export** : formatage Prettier → composants insérés dans `index.html` → ZIP → S3
+
+**Contrôle qualité (hors ligne)** : le banc d'évaluation (`spike/`, puis CI) affiche le rendu avec Playwright et calcule le score composite (visuel + layout) sur les 20 captures de test.
 
 ---
 
@@ -111,8 +128,8 @@ L'IA détecte automatiquement les sections de l'image (header, footer, hero, pro
 
 ```
 mon-projet/
-├── index.html
-├── components/
+├── index.html              # page complète, composants insérés
+├── components/             # sources, un fichier par composant
 │   ├── header.html
 │   ├── hero.html
 │   ├── product-card.html
@@ -124,14 +141,11 @@ mon-projet/
 │   ├── tokens.css          # variables : couleurs, polices, espacements
 │   ├── main.css
 │   └── components/*.css
-├── js/
-│   ├── main.js
-│   └── components/*.js     # cart.js, modal.js… (JS vanilla, sans jQuery)
 ├── assets/images/
 └── README.md
 ```
 
-Règles : HTML5 sémantique, Bootstrap 5.3, responsive, accessible, aucun style inline.
+Règles : HTML5 sémantique, Bootstrap 5.3 par CDN avec `bootstrap.bundle.js` pour les comportements (pas de JS sur mesure dans le MVP), classes BEM préfixées par composant, `var(--…)` obligatoire, responsive, accessible, aucun style inline.
 
 ---
 
@@ -146,20 +160,21 @@ Règles : HTML5 sémantique, Bootstrap 5.3, responsive, accessible, aucun style 
 │   └── worker/                  # Python FastAPI + Celery
 │       ├── app/
 │       │   ├── api/             # routes FastAPI
-│       │   ├── pipeline/        # preprocess, detect, generate, check, package
+│       │   ├── pipeline/        # preprocess, detect, tokens, generate, check, package
 │       │   ├── generators/      # bootstrap/ (puis prestashop/, tailwind/…)
 │       │   ├── llm/prompts/     # prompts versionnés (detect.v1.md…)
 │       │   └── models/          # modèles Pydantic générés
 │       └── tests/fixtures/      # images de test
 ├── packages/
 │   └── schema/                  # ir.schema.json + types TS/Zod générés
-├── spike/                       # prototypes et tests IA
+├── spike/                       # phase 0 : prototype IA et banc d'évaluation
 ├── docker-compose.yml
 ├── turbo.json
 ├── pnpm-workspace.yaml
 ├── .env.example
 ├── SPEC.md                      # cahier des charges
 ├── CLAUDE.md                    # règles pour Claude Code
+├── START_PROMPT.md              # prompts de démarrage
 └── README.md
 ```
 
@@ -172,6 +187,8 @@ Règles : HTML5 sémantique, Bootstrap 5.3, responsive, accessible, aucun style 
 - Python 3.12+ et [uv](https://github.com/astral-sh/uv)
 - Docker Desktop
 - Une clé API Anthropic ([console.anthropic.com](https://console.anthropic.com))
+- Un client OAuth Google (console Google Cloud)
+- Des clés Cloudflare Turnstile (des clés de test existent pour le développement)
 
 ### Démarrage
 
@@ -202,6 +219,13 @@ WORKER_URL=http://localhost:8000
 INTERNAL_CALLBACK_SECRET=a-changer
 ANTHROPIC_API_KEY=
 BETTER_AUTH_SECRET=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+SENTRY_DSN=
+PREVIEW_ORIGIN=http://localhost:3001
+FREE_PAGES_PER_MONTH=10
 ```
 
 ---
@@ -224,7 +248,7 @@ BETTER_AUTH_SECRET=
 
 - **Branches :** `feature/nom-court`, `fix/nom-court`
 - **Commits conventionnels :** `feat:`, `fix:`, `chore:`, `docs:`, `test:`
-- **Le schéma IR est le contrat :** on le modifie seulement dans `packages/schema`, puis on lance `pnpm schema:gen`
+- **Le schéma IR est le contrat :** on le modifie seulement dans `packages/schema` (en incrémentant `irVersion` si besoin, avec une migration), puis on lance `pnpm schema:gen`
 - **Prompts IA versionnés :** chaque job enregistre la version du prompt utilisée
 - **Tests :** chaque étape du pipeline est testée avec les images de `tests/fixtures/`
 - **Secrets :** jamais dans le code ni dans git, uniquement dans `.env`
