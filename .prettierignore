@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+**/generated/
+**/migrations/
+.nuxt/
+.output/
+.turbo/
+coverage/
+apps/worker/
+spike/
+*.md

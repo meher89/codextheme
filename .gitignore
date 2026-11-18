@@ -1,0 +1,33 @@
+# Dépendances
+node_modules/
+.venv/
+
+# Builds et caches
+.nuxt/
+.output/
+.data/
+dist/
+.turbo/
+coverage/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Secrets : seul .env.example est versionné
+.env
+.env.*
+!.env.example
+
+# Phase 0 : résultats et captures de sites tiers (droit d'auteur)
+spike/output/
+spike/samples/*.png
+spike/samples/*.jpg
+spike/samples/*.jpeg
+spike/samples/*.webp
+
+# Divers
+*.log
+.DS_Store
+Thumbs.db
