@@ -42,3 +42,15 @@ export async function consumePageQuota(db: DbOrTransaction, userId: string, now 
     .returning({ pagesUsed: monthlyUsage.pagesUsed })
   return rows.length > 0
 }
+
+// Rend une page au quota (job qui n'a pas pu démarrer à cause d'une panne de notre côté).
+export async function refundPageQuota(
+  db: Pick<Database, 'update'>,
+  userId: string,
+  month: string,
+): Promise<void> {
+  await db
+    .update(monthlyUsage)
+    .set({ pagesUsed: sql`GREATEST(${monthlyUsage.pagesUsed} - 1, 0)`, updatedAt: new Date() })
+    .where(and(eq(monthlyUsage.userId, userId), eq(monthlyUsage.month, month)))
+}

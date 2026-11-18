@@ -1,6 +1,7 @@
 import schema from '../ir.schema.json' with { type: 'json' }
 
-export * from './generated/zod'
+export * from './generated/ir'
+export * from './generated/worker'
 
 export const IR_VERSION = schema.properties.irVersion.const
 

@@ -1,0 +1,79 @@
+# Fichier généré par `pnpm schema:gen` depuis worker.schema.json. Ne pas modifier.
+
+from __future__ import annotations
+
+from typing import Literal
+from pydantic import AnyUrl, BaseModel, ConfigDict, Field
+from uuid import UUID
+
+
+class JobRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    jobId: UUID
+    jobType: Literal["detection", "generation"] = Field(..., title="JobType")
+    imageKey: str = Field(
+        ...,
+        description="Clé S3 de l'image source (préfixée par l'identifiant utilisateur).",
+        max_length=512,
+        min_length=1,
+    )
+    callbackUrl: AnyUrl = Field(
+        ..., description="URL du callback interne de l'application web."
+    )
+
+
+class JobUsage(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    inputTokens: int = Field(..., ge=0)
+    outputTokens: int = Field(..., ge=0)
+    costUsd: float = Field(..., ge=0.0)
+
+
+class JobError(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    code: Literal[
+        "invalid_image",
+        "image_too_large",
+        "budget_exceeded",
+        "ai_invalid_output",
+        "internal_error",
+    ]
+    message: str = Field(..., max_length=1000)
+
+
+class JobCallback(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    jobId: UUID
+    event: Literal["progress", "succeeded", "failed"] = Field(..., title="JobEvent")
+    eventKey: str = Field(
+        ...,
+        description="Clé d'idempotence de l'événement, unique par job (ex. progress:download, succeeded).",
+        max_length=64,
+        pattern="^[a-z]+(:[a-z0-9_-]+)?$",
+    )
+    step: str | None = Field(None, max_length=64)
+    progress: int | None = Field(None, ge=0, le=100)
+    resultKey: str | None = Field(
+        None,
+        description="Clé S3 du résultat (IR JSON pour la détection, ZIP pour la génération).",
+        max_length=512,
+    )
+    promptVersion: str | None = Field(None, max_length=64)
+    usage: JobUsage | None = None
+    error: JobError | None = None
+
+
+class WorkerMessages(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    jobRequest: JobRequest | None = None
+    jobCallback: JobCallback | None = None

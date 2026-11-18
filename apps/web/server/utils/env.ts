@@ -10,6 +10,16 @@ const serverEnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1, 'GOOGLE_CLIENT_SECRET manquant (voir README)'),
   TURNSTILE_SECRET_KEY: z.string().min(1, 'TURNSTILE_SECRET_KEY manquant (voir .env.example)'),
   FREE_PAGES_PER_MONTH: z.coerce.number().int().positive().default(10),
+  S3_ENDPOINT: z.url(),
+  S3_REGION: z.string().min(1),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY: z.string().min(1),
+  S3_SECRET_KEY: z.string().min(1),
+  WORKER_URL: z.url(),
+  WEB_URL: z.url(),
+  INTERNAL_CALLBACK_SECRET: z
+    .string()
+    .min(32, 'INTERNAL_CALLBACK_SECRET doit faire au moins 32 caractères'),
 })
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>

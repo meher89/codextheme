@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WorkerMessages",
+  "description": "Messages échangés entre l'application web et le worker. Les appels sont signés (HMAC) en dehors du corps.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "jobRequest": { "$ref": "#/$defs/JobRequest" },
+    "jobCallback": { "$ref": "#/$defs/JobCallback" }
+  },
+  "$defs": {
+    "JobType": {
+      "title": "JobType",
+      "type": "string",
+      "enum": ["detection", "generation"]
+    },
+    "JobRequest": {
+      "title": "JobRequest",
+      "description": "Web → worker (POST /jobs) : demande de traitement.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobId", "jobType", "imageKey", "callbackUrl"],
+      "properties": {
+        "jobId": { "type": "string", "format": "uuid" },
+        "jobType": { "$ref": "#/$defs/JobType" },
+        "imageKey": {
+          "description": "Clé S3 de l'image source (préfixée par l'identifiant utilisateur).",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "callbackUrl": {
+          "description": "URL du callback interne de l'application web.",
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "JobEvent": {
+      "title": "JobEvent",
+      "type": "string",
+      "enum": ["progress", "succeeded", "failed"]
+    },
+    "JobUsage": {
+      "title": "JobUsage",
+      "description": "Consommation de l'IA pour ce job (cumul).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["inputTokens", "outputTokens", "costUsd"],
+      "properties": {
+        "inputTokens": { "type": "integer", "minimum": 0 },
+        "outputTokens": { "type": "integer", "minimum": 0 },
+        "costUsd": { "type": "number", "minimum": 0 }
+      }
+    },
+    "JobError": {
+      "title": "JobError",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "invalid_image",
+            "image_too_large",
+            "budget_exceeded",
+            "ai_invalid_output",
+            "internal_error"
+          ]
+        },
+        "message": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "JobCallback": {
+      "title": "JobCallback",
+      "description": "Worker → web (callback interne). Le résultat est écrit sur S3 AVANT l'envoi.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobId", "event", "eventKey"],
+      "properties": {
+        "jobId": { "type": "string", "format": "uuid" },
+        "event": { "$ref": "#/$defs/JobEvent" },
+        "eventKey": {
+          "description": "Clé d'idempotence de l'événement, unique par job (ex. progress:download, succeeded).",
+          "type": "string",
+          "pattern": "^[a-z]+(:[a-z0-9_-]+)?$",
+          "maxLength": 64
+        },
+        "step": { "type": "string", "maxLength": 64 },
+        "progress": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "resultKey": {
+          "description": "Clé S3 du résultat (IR JSON pour la détection, ZIP pour la génération).",
+          "type": "string",
+          "maxLength": 512
+        },
+        "promptVersion": { "type": "string", "maxLength": 64 },
+        "usage": { "$ref": "#/$defs/JobUsage" },
+        "error": { "$ref": "#/$defs/JobError" }
+      }
+    }
+  }
+}

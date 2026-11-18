@@ -1,0 +1,76 @@
+import {
+  DeleteObjectCommand,
+  HeadObjectCommand,
+  NotFound,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+
+const UPLOAD_URL_TTL_SECONDS = 5 * 60
+
+let client: S3Client | undefined
+
+function useS3(): S3Client {
+  if (!client) {
+    const env = useServerEnv()
+    client = new S3Client({
+      endpoint: env.S3_ENDPOINT,
+      region: env.S3_REGION,
+      forcePathStyle: true,
+      credentials: { accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY },
+    })
+  }
+  return client
+}
+
+// Toutes les clés commencent par l'identifiant de l'utilisateur (isolation des données).
+export function projectImageKey(
+  userId: string,
+  projectId: string,
+  contentType: ImageContentType,
+): string {
+  return `users/${userId}/projects/${projectId}/source.${IMAGE_EXTENSIONS[contentType]}`
+}
+
+export function isKeyOwnedBy(key: string, userId: string): boolean {
+  return key.startsWith(`users/${userId}/`)
+}
+
+// URL présignée PUT (R2 ne gère pas le POST présigné). Le type et la taille annoncés sont signés :
+// le stockage refuse un envoi qui ne correspond pas. La taille réelle est revérifiée à la confirmation.
+export async function createUploadUrl(key: string, contentType: string, size: number) {
+  const command = new PutObjectCommand({
+    Bucket: useServerEnv().S3_BUCKET,
+    Key: key,
+    ContentType: contentType,
+    ContentLength: size,
+  })
+  const url = await getSignedUrl(useS3(), command, {
+    expiresIn: UPLOAD_URL_TTL_SECONDS,
+    signableHeaders: new Set(['content-type', 'content-length']),
+  })
+  return { url, headers: { 'Content-Type': contentType }, expiresIn: UPLOAD_URL_TTL_SECONDS }
+}
+
+export interface StoredObjectInfo {
+  size: number
+  contentType: string | undefined
+}
+
+// Renvoie null si l'objet n'existe pas.
+export async function headObject(key: string): Promise<StoredObjectInfo | null> {
+  try {
+    const result = await useS3().send(
+      new HeadObjectCommand({ Bucket: useServerEnv().S3_BUCKET, Key: key }),
+    )
+    return { size: result.ContentLength ?? 0, contentType: result.ContentType }
+  } catch (error) {
+    if (error instanceof NotFound) return null
+    throw error
+  }
+}
+
+export async function deleteObject(key: string): Promise<void> {
+  await useS3().send(new DeleteObjectCommand({ Bucket: useServerEnv().S3_BUCKET, Key: key }))
+}

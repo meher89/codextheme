@@ -43,14 +43,61 @@
   "newProject": {
     "title": "Nouveau projet",
     "description": "Importez l'image de l'interface à transformer en code.",
+    "nameLabel": "Nom du projet",
+    "submit": "Importer et lancer l'analyse",
     "consent": {
       "label": "J'accepte que l'image et mes corrections soient conservées 12 mois pour améliorer la détection.",
       "help": "Facultatif. Sans votre accord, l'image est supprimée après 30 jours. Vous pouvez changer d'avis à tout moment."
     }
   },
+  "upload": {
+    "dropLabel": "Choisir ou déposer une image",
+    "dropTitle": "Glissez-déposez votre image ici, ou cliquez pour la choisir",
+    "dropHint": "PNG, JPG ou WEBP · 10 Mo maximum · 6 000 px de haut maximum (après mise à 1 920 px de large)",
+    "previewAlt": "Aperçu de l'image sélectionnée",
+    "fileInfo": "{name} · {width} × {height} px · {size} Mo",
+    "progress": "Envoi : {progress} %",
+    "sending": "Envoi en cours…",
+    "errors": {
+      "invalidType": "Format non accepté. Utilisez une image PNG, JPG ou WEBP.",
+      "tooLarge": "L'image dépasse 10 Mo.",
+      "tooTall": "L'image est trop haute : 6 000 px maximum une fois ramenée à 1 920 px de large.",
+      "unreadable": "Impossible de lire cette image. Le fichier est peut-être endommagé.",
+      "quota": "Votre quota mensuel de pages est atteint.",
+      "captcha": "La vérification anti-robots a expiré. Recommencez.",
+      "unavailable": "Le service d'analyse est momentanément indisponible. Votre page n'a pas été décomptée, réessayez plus tard.",
+      "failed": "L'envoi a échoué. Réessayez."
+    }
+  },
   "project": {
     "title": "Projet",
-    "description": "Suivi de l'analyse et de la génération."
+    "description": "Suivi de l'analyse et de la génération.",
+    "noJobTitle": "Import incomplet",
+    "noJob": "L'image n'a pas encore été envoyée ou l'analyse n'a pas démarré."
+  },
+  "jobs": {
+    "type": {
+      "detection": "Détection des sections",
+      "generation": "Génération du code"
+    },
+    "status": {
+      "queued": "En attente",
+      "running": "En cours",
+      "succeeded": "Terminé",
+      "failed": "Échec"
+    },
+    "step": "Étape : {step}",
+    "progressLabel": "Progression du traitement",
+    "failedTitle": "Le traitement a échoué",
+    "errors": {
+      "worker_unavailable": "Le service d'analyse était indisponible. Votre page n'a pas été décomptée.",
+      "invalid_image": "L'image n'a pas pu être lue.",
+      "image_too_large": "L'image dépasse les dimensions autorisées.",
+      "budget_exceeded": "Le traitement a dépassé le budget autorisé.",
+      "ai_invalid_output": "L'IA n'a pas produit de résultat valide.",
+      "internal_error": "Une erreur interne est survenue.",
+      "unknown": "Une erreur inconnue est survenue."
+    }
   },
   "errors": {
     "notFound": "Page introuvable",

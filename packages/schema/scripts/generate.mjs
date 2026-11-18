@@ -1,10 +1,10 @@
-// Génère les types depuis ir.schema.json (source unique de vérité) :
-//   - TypeScript + Zod : packages/schema/src/generated/zod.ts
-//   - Pydantic         : apps/worker/app/models/ir.py
+// Génère les types depuis les schémas JSON (source unique de vérité) :
+//   ir.schema.json     → src/generated/ir.ts     + apps/worker/app/models/ir.py
+//   worker.schema.json → src/generated/worker.ts + apps/worker/app/models/worker.py
 // Lancer depuis la racine : pnpm schema:gen
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { basename, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import $RefParser from '@apidevtools/json-schema-ref-parser'
 import { jsonSchemaToZod } from 'json-schema-to-zod'
@@ -12,12 +12,16 @@ import prettier from 'prettier'
 
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repoDir = resolve(packageDir, '../..')
-const schemaPath = resolve(packageDir, 'ir.schema.json')
-const zodOutput = resolve(packageDir, 'src/generated/zod.ts')
-const pydanticOutput = resolve(repoDir, 'apps/worker/app/models/ir.py')
 
-const HEADER = '// Fichier généré par `pnpm schema:gen` depuis ir.schema.json. Ne pas modifier.\n'
+const TARGETS = [
+  { schema: 'ir.schema.json', zod: 'src/generated/ir.ts', python: 'ir.py' },
+  { schema: 'worker.schema.json', zod: 'src/generated/worker.ts', python: 'worker.py' },
+]
+const PYTHON_MODELS_DIR = resolve(repoDir, 'apps/worker/app/models')
 const DATAMODEL_CODEGEN = 'datamodel-code-generator==0.97.0'
+
+const header = (schemaFile, comment) =>
+  `${comment} Fichier généré par \`pnpm schema:gen\` depuis ${schemaFile}. Ne pas modifier.`
 
 const lowerFirst = (name) => name.charAt(0).toLowerCase() + name.slice(1)
 
@@ -34,7 +38,8 @@ async function toZod(schema, defs, typeName) {
   return code.replace(/^import \{ z \} from "zod"\n*/m, '')
 }
 
-async function generateZod(schema) {
+async function generateZod(schemaFile, outputFile) {
+  const schema = JSON.parse(readFileSync(resolve(packageDir, schemaFile), 'utf8'))
   const { $defs: defs, ...root } = schema
   const parts = []
   for (const [name, def] of Object.entries(defs)) {
@@ -42,16 +47,17 @@ async function generateZod(schema) {
   }
   parts.push(await toZod(root, defs, root.title))
 
-  const source = `${HEADER}import { z } from 'zod'\n\n${parts.join('\n')}`
-  const config = await prettier.resolveConfig(zodOutput)
-  const formatted = await prettier.format(source, { ...config, parser: 'typescript' })
-  mkdirSync(dirname(zodOutput), { recursive: true })
-  writeFileSync(zodOutput, formatted)
-  console.log(`✔ Zod / TypeScript → ${zodOutput}`)
+  const output = resolve(packageDir, outputFile)
+  const source = `${header(schemaFile, '//')}\nimport { z } from 'zod'\n\n${parts.join('\n')}`
+  const config = await prettier.resolveConfig(output)
+  mkdirSync(dirname(output), { recursive: true })
+  writeFileSync(output, await prettier.format(source, { ...config, parser: 'typescript' }))
+  console.log(`✔ Zod / TypeScript → ${output}`)
 }
 
-function generatePydantic() {
-  mkdirSync(dirname(pydanticOutput), { recursive: true })
+function generatePydantic(schemaFile, outputFile) {
+  const output = resolve(PYTHON_MODELS_DIR, outputFile)
+  mkdirSync(dirname(output), { recursive: true })
   const args = [
     '--from',
     DATAMODEL_CODEGEN,
@@ -59,11 +65,11 @@ function generatePydantic() {
     'ruff',
     'datamodel-codegen',
     '--input',
-    schemaPath,
+    resolve(packageDir, schemaFile),
     '--input-file-type',
     'jsonschema',
     '--output',
-    pydanticOutput,
+    output,
     '--output-model-type',
     'pydantic_v2.BaseModel',
     '--target-python-version',
@@ -82,7 +88,7 @@ function generatePydantic() {
     '--formatters',
     'ruff-format',
     '--custom-file-header',
-    '# Fichier généré par `pnpm schema:gen` depuis ir.schema.json. Ne pas modifier.',
+    header(basename(schemaFile), '#'),
   ]
   try {
     execFileSync('uvx', args, { stdio: 'inherit' })
@@ -94,9 +100,10 @@ function generatePydantic() {
     }
     process.exit(1)
   }
-  console.log(`✔ Pydantic → ${pydanticOutput}`)
+  console.log(`✔ Pydantic → ${output}`)
 }
 
-const schema = JSON.parse(readFileSync(schemaPath, 'utf8'))
-await generateZod(schema)
-generatePydantic()
+for (const target of TARGETS) {
+  await generateZod(target.schema, target.zod)
+  generatePydantic(target.schema, target.python)
+}
