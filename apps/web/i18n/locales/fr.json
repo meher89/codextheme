@@ -1,0 +1,49 @@
+{
+  "app": {
+    "name": "Design to Code",
+    "tagline": "Transformez une capture d'interface en code HTML + Bootstrap propre, section par section."
+  },
+  "nav": {
+    "dashboard": "Tableau de bord",
+    "newProject": "Nouveau projet",
+    "login": "Se connecter",
+    "mainLabel": "Navigation principale"
+  },
+  "footer": {
+    "copyright": "© {year} Design to Code"
+  },
+  "home": {
+    "title": "De la maquette au code, en quelques minutes",
+    "cta": "Commencer",
+    "steps": {
+      "title": "Comment ça marche",
+      "upload": "Importez une capture d'écran ou une maquette (PNG, JPG, WEBP).",
+      "detect": "L'IA détecte les sections : header, hero, fiches produit, panier…",
+      "edit": "Corrigez les zones dans l'éditeur visuel.",
+      "export": "Téléchargez le code HTML5 + Bootstrap 5.3 en ZIP."
+    }
+  },
+  "login": {
+    "title": "Connexion",
+    "description": "Connectez-vous avec votre compte Google pour accéder à vos projets.",
+    "google": "Continuer avec Google"
+  },
+  "dashboard": {
+    "title": "Mes projets",
+    "empty": "Vous n'avez encore aucun projet.",
+    "create": "Créer un projet"
+  },
+  "newProject": {
+    "title": "Nouveau projet",
+    "description": "Importez l'image de l'interface à transformer en code."
+  },
+  "project": {
+    "title": "Projet",
+    "description": "Suivi de l'analyse et de la génération."
+  },
+  "errors": {
+    "notFound": "Page introuvable",
+    "generic": "Une erreur est survenue",
+    "backHome": "Retour à l'accueil"
+  }
+}
