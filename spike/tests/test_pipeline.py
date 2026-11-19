@@ -5,7 +5,7 @@ from pathlib import Path
 import detect
 import generate
 import report
-from common.checks import check_component
+from common.checks import check_component, token_names
 from common.ir import validation_errors
 from common.output import read_json
 from common.providers.fake import FakeProvider
@@ -34,7 +34,10 @@ def test_detect_generate_report(sample: Path, output_dir: Path) -> None:
         html = (site / "components" / f"{name}.html").read_text(encoding="utf-8")
         css = (site / "css" / "components" / f"{name}.css").read_text(encoding="utf-8")
         allowed = {"assets/img/header-1.png"} if name == "header" else set()
-        assert check_component(name, html, css, allowed) == []
+        assert check_component(name, html, css, allowed, token_names(tokens)) == []
+
+    preview = (folder / "apercu.html").read_text(encoding="utf-8")
+    assert 'sandbox="allow-scripts"' in preview and "allow-same-origin" not in preview
 
     assert report.main() == 0
     text = report.REPORT_PATH.read_text(encoding="utf-8")
@@ -65,3 +68,13 @@ def test_tokens_css_only_declares_variables_and_body_defaults() -> None:
     assert '--font-body: "Inter", system-ui, sans-serif;' in css
     assert "--radius-md: 4.5px;" in css
     assert "color: var(--color-text);" in css and "background-color" not in css
+
+
+def test_generate_removes_files_from_a_previous_run(sample: Path, output_dir: Path) -> None:
+    detect.detect(sample, FakeProvider())
+    folder = output_dir / "boutique"
+    stale = folder / "site" / "components" / "ancien.html"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("ancien essai", encoding="utf-8")
+    generate.generate(folder, FakeProvider())
+    assert not stale.exists()

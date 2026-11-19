@@ -8,6 +8,7 @@ Résultats dans spike/output/<image>/site/ : ouvrez index.html dans le navigateu
 Mesures dans spike/output/<image>/generation.json.
 """
 
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ from typing import Any
 from PIL import Image
 
 from common.calls import CallFailedError, CallRecord, call_validated
-from common.checks import check_component
+from common.checks import check_component, token_names
 from common.config import OUTPUT_DIR, get_settings
 from common.console import use_utf8_output
 from common.images import Box, crop, model_scale, to_model_input
@@ -112,10 +113,11 @@ def generate_component(
         context={"name": section["name"], "assets": assets},
     )
     allowed = {a["src"] for a in assets}
+    tokens = token_names(css_tokens)
 
     def convert(raw: Any) -> tuple[dict[str, str], list[str]]:
         code = {"html": str(raw["html"]), "css": str(raw["css"])}
-        return code, check_component(section["name"], code["html"], code["css"], allowed)
+        return code, check_component(section["name"], code["html"], code["css"], allowed, tokens)
 
     return call_validated(
         provider,
@@ -165,11 +167,65 @@ def build_index(title: str, sections: list[dict[str, Any]], components: dict[str
 """
 
 
+def build_preview(title: str, size: tuple[int, int]) -> str:
+    """apercu.html : la page générée et la capture, à la même largeur, l'une sous l'autre.
+
+    La page générée est du code non fiable (CLAUDE.md, règle 12) : elle est affichée dans une
+    iframe `sandbox` sans `allow-same-origin`, qui ne peut pas lire la page d'aperçu.
+    """
+    width, height = size
+    return f"""<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Aperçu — {title}</title>
+<style>
+  body {{ margin: 0; font-family: system-ui, sans-serif; background: #f3f4f6; color: #111827; }}
+  header {{ padding: 12px 20px; background: #111827; color: #fff; }}
+  h2 {{ margin: 24px 20px 8px; font-size: 16px; }}
+  .frame {{ margin: 0 20px; background: #fff; box-shadow: 0 1px 4px #0002; overflow: hidden; }}
+  .frame img {{ display: block; width: 100%; height: auto; }}
+  .frame iframe {{ display: block; border: 0; width: {width}px; transform-origin: 0 0; }}
+  p {{ margin: 4px 20px; font-size: 13px; color: #4b5563; }}
+</style>
+</head>
+<body>
+<header>Aperçu du prototype — {title} ({width} × {height} px)</header>
+<h2>1. Page générée (HTML + Bootstrap)</h2>
+<p>Affichée à la largeur de la capture ({width} px), réduite pour tenir dans la fenêtre.
+   Pour la version responsive, ouvrez <a href="site/index.html">site/index.html</a>.</p>
+<div class="frame" id="generated"><iframe src="site/index.html" sandbox="allow-scripts"
+  title="Page générée"></iframe></div>
+<h2>2. Capture d'origine</h2>
+<div class="frame"><img src="normalized.png" alt="Capture d'origine"></div>
+<h2>3. Sections détectées (trait fin : IA, trait épais : recalé par OpenCV)</h2>
+<div class="frame"><img src="overlay.png" alt="Sections détectées"></div>
+<script>
+  // Réduit l'iframe (rendue à {width} px de large) pour qu'elle tienne dans la fenêtre.
+  const frame = document.querySelector("#generated");
+  const iframe = frame.querySelector("iframe");
+  function fit() {{
+    const scale = Math.min(1, frame.clientWidth / {width});
+    const pageHeight = Math.max({height}, 900);
+    iframe.style.height = pageHeight + "px";
+    iframe.style.transform = "scale(" + scale + ")";
+    frame.style.height = pageHeight * scale + "px";
+  }}
+  window.addEventListener("resize", fit);
+  fit();
+</script>
+</body>
+</html>
+"""
+
+
 def generate(folder: Path, provider: VisionProvider) -> dict[str, Any]:
     ir = read_json(folder / "ir.json")
     with Image.open(folder / "normalized.png") as source:
         image = source.convert("RGB")
     site = folder / "site"
+    # On repart d'un dossier vide : aucun fichier d'un essai précédent ne doit rester.
+    shutil.rmtree(site, ignore_errors=True)
     css_tokens = tokens_css(ir["designTokens"])
     (site / "css" / "components").mkdir(parents=True, exist_ok=True)
     (site / "components").mkdir(parents=True, exist_ok=True)
@@ -197,6 +253,7 @@ def generate(folder: Path, provider: VisionProvider) -> dict[str, Any]:
 
     index = build_index(folder.name, ir["sections"], components)
     (site / "index.html").write_text(format_code(index, "index.html"), encoding="utf-8")
+    (folder / "apercu.html").write_text(build_preview(folder.name, image.size), encoding="utf-8")
     summary = {
         "image": folder.name,
         "componentCount": len(ir["sections"]),
@@ -240,7 +297,7 @@ def main(arguments: list[str]) -> int:
             print(f"  ✗ échec : {error}")
             continue
         print(f"  {summary['generated']}/{summary['componentCount']} composants générés")
-        print(f"  → ouvrez {folder / 'site' / 'index.html'}")
+        print(f"  → ouvrez {folder / 'apercu.html'} (capture et page générée côte à côte)")
         if summary["generated"] < summary["componentCount"]:
             failures += 1
     return 1 if failures else 0

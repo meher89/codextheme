@@ -24,6 +24,8 @@ PRICES: dict[str, Price] = {
     "claude-haiku-5-5": Price(0.10, 0.50, 0.01),
     # Tarif payant de Gemini 3.8 Flash jusqu'au 31/12/2026 (0 $ sur l'offre gratuite).
     "gemini-3.8-flash": Price(0.75, 3.75, 0.075),
+    # Cache non publié pour Flash-Lite : 10 % du prix d'entrée (règle habituelle).
+    "gemini-3.5-flash-lite": Price(0.30, 2.50, 0.03),
 }
 
 

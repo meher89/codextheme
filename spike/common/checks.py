@@ -23,11 +23,30 @@ _KEYFRAME_STEP = re.compile(r"^(from|to|\d+(\.\d+)?%)$")
 ALLOWED_URL_PREFIX = "https://cdn.jsdelivr.net/npm/bootstrap@"
 
 
-def check_component(name: str, html: str, css: str, allowed_images: set[str]) -> list[str]:
+_CSS_VARIABLE = re.compile(r"var\(\s*--([\w-]+)")
+_DECLARED_VARIABLE = re.compile(r"--([\w-]+)\s*:")
+
+
+def token_names(tokens_css: str) -> set[str]:
+    """Noms des variables déclarées dans tokens.css (sans le préfixe --)."""
+    return set(_DECLARED_VARIABLE.findall(tokens_css))
+
+
+def check_component(name: str, html: str, css: str, allowed_images: set[str], tokens: set[str]) -> list[str]:
     errors: list[str] = []
     errors += _check_html(name, html, allowed_images)
     errors += _check_css(name, css)
+    errors += _check_variables(css, tokens)
     return errors
+
+
+def _check_variables(css: str, tokens: set[str]) -> list[str]:
+    """Une variable absente de tokens.css est ignorée par le navigateur : le style disparaît."""
+    available = ", ".join(f"--{token}" for token in sorted(tokens))
+    return [
+        f"variable --{variable} absente de tokens.css (disponibles : {available})"
+        for variable in sorted(set(_CSS_VARIABLE.findall(_CSS_COMMENT.sub("", css))) - tokens)
+    ]
 
 
 def _check_html(name: str, html: str, allowed_images: set[str]) -> list[str]:
