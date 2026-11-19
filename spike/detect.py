@@ -59,7 +59,40 @@ def to_page_box(
     return clamp(box, page_width, page_height)
 
 
+# Noms de composants Bootstrap 5.3 : une section qui porterait ce nom recevrait aussi les styles
+# de Bootstrap (ex. `.breadcrumb` est un conteneur flex). On les suffixe donc avec « -section ».
+BOOTSTRAP_RESERVED_NAMES = {
+    "accordion",
+    "alert",
+    "badge",
+    "breadcrumb",
+    "btn",
+    "card",
+    "carousel",
+    "collapse",
+    "container",
+    "dropdown",
+    "figure",
+    "list-group",
+    "modal",
+    "nav",
+    "navbar",
+    "offcanvas",
+    "pagination",
+    "placeholder",
+    "popover",
+    "progress",
+    "row",
+    "spinner",
+    "table",
+    "toast",
+    "tooltip",
+}
+
+
 def unique_name(name: str, used: set[str]) -> str:
+    if name in BOOTSTRAP_RESERVED_NAMES:
+        name = f"{name}-section"
     candidate, index = name, 2
     while candidate in used:
         candidate = f"{name}-{index}"

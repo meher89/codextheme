@@ -38,13 +38,32 @@ def test_rejects_forbidden_html(html: str, expected: str) -> None:
         (".hero { color: #ffffff; }", "codée en dur"),
         (".hero { background: rgba(0, 0, 0, 0.5); }", "codée en dur"),
         (".hero { color: white; }", "couleur nommée"),
-        (".banner__title { margin: 0; }", "commencent par « hero »"),
+        (".banner__title { margin: 0; }", "commence par « .hero »"),
+        (".btn-accent { padding: 0; }", "commence par « .hero »"),
+        ("a { text-decoration: none; }", "sélecteur global"),
+        (".hero__a, .btn { margin: 0; }", "« .btn »"),
         ("@import url('https://fonts.googleapis.com/css');", "URL externe"),
     ],
 )
 def test_rejects_forbidden_css(css: str, expected: str) -> None:
     errors = check_component("hero", VALID_HTML, css, IMAGES)
     assert any(expected in error for error in errors), errors
+
+
+def test_allows_bootstrap_classes_scoped_under_the_component() -> None:
+    css = (
+        ".hero .nav-link:hover { color: var(--color-primary); }\n"
+        ".hero .btn, .hero__cta { border-radius: var(--radius-md); }\n"
+        "@media (max-width: 767.98px) { .hero__title { font-size: var(--font-size-base); } }\n"
+        "@keyframes hero-fade { from { opacity: 0; } 50% { opacity: 0.5; } to { opacity: 1; } }"
+    )
+    assert check_component("hero", VALID_HTML, css, IMAGES) == []
+
+
+def test_allows_svg_namespace_identifiers() -> None:
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>'
+    html = VALID_HTML.replace("</div>", f"{svg}</div>")
+    assert check_component("hero", html, VALID_CSS, IMAGES) == []
 
 
 def test_allows_bootstrap_cdn_and_comments() -> None:

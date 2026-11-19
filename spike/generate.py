@@ -25,7 +25,7 @@ from common.prompts import load_prompt
 from common.providers import get_provider
 from common.vision import ProviderError, VisionProvider, VisionRequest
 
-PROMPT_VERSION = "generate.v1"
+PROMPT_VERSION = "generate.v2"
 BOOTSTRAP_VERSION = "5.3.9"
 BOOTSTRAP_CSS_SRI = "sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX"
 BOOTSTRAP_JS_SRI = "sha384-WyOxWvTyr1QaMPfiPJSv76iReVthorl5uWlFtZPyK0IEB0hGzo9y5Bp9mYanr8Bu"

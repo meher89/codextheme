@@ -17,6 +17,9 @@ _CSS_CLASS = re.compile(r"\.(-?[_a-zA-Z][\w-]*)")
 _URL = re.compile(r"https?://[^\s\"')]+", re.IGNORECASE)
 _SRC = re.compile(r"\bsrc(?:set)?\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
 _EVENT_HANDLER = re.compile(r"\son[a-z]+\s*=", re.IGNORECASE)
+# xmlns="http://www.w3.org/2000/svg" identifie le format SVG : ce n'est pas un téléchargement.
+_XML_NAMESPACE = re.compile(r"\sxmlns(?::\w+)?\s*=\s*[\"'][^\"']*[\"']", re.IGNORECASE)
+_KEYFRAME_STEP = re.compile(r"^(from|to|\d+(\.\d+)?%)$")
 ALLOWED_URL_PREFIX = "https://cdn.jsdelivr.net/npm/bootstrap@"
 
 
@@ -42,7 +45,7 @@ def _check_html(name: str, html: str, allowed_images: set[str]) -> list[str]:
         errors.append("attribut d'événement (onclick…) interdit")
     if not re.search(rf"class\s*=\s*[\"'](?:[^\"']*\s)?{re.escape(name)}(?:\s[^\"']*)?[\"']", html):
         errors.append(f"l'élément racine doit porter la classe « {name} »")
-    for url in _URL.findall(html):
+    for url in _URL.findall(_XML_NAMESPACE.sub("", html)):
         if not url.startswith(ALLOWED_URL_PREFIX):
             errors.append(f"URL externe interdite : {url}")
     for src in _SRC.findall(html):
@@ -63,8 +66,36 @@ def _check_css(name: str, css: str) -> list[str]:
         errors.append(f"URL externe interdite dans le CSS : {url}")
     if "@import" in code:
         errors.append("@import interdit dans le CSS")
-    selectors = "".join(re.findall(r"([^{}]+)\{", code))
-    for css_class in sorted(set(_CSS_CLASS.findall(selectors))):
-        if not (css_class == name or css_class.startswith((f"{name}__", f"{name}--"))):
-            errors.append(f"classe « .{css_class} » : les classes personnalisées commencent par « {name} »")
+    errors += _check_selectors(name, code)
+    return errors
+
+
+def _is_component_class(name: str, css_class: str) -> bool:
+    return css_class == name or css_class.startswith((f"{name}__", f"{name}--"))
+
+
+def _check_selectors(name: str, code: str) -> list[str]:
+    """Chaque sélecteur doit rester dans le composant : soit il commence par une classe du
+    composant (`.hero .btn` retouche Bootstrap sans conflit), soit toutes ses classes sont
+    préfixées (`.hero__title`). Un sélecteur global (`.btn-accent`) toucherait toute la page.
+    """
+    errors = []
+    blocks = (block.strip() for block in re.findall(r"([^{}]+)\{", code))
+    selectors = [s.strip() for block in blocks if not block.startswith("@") for s in block.split(",")]
+    for selector in selectors:
+        classes = _CSS_CLASS.findall(selector)
+        if classes and _is_component_class(name, classes[0]):
+            continue
+        if not classes:
+            # Étapes d'une animation (@keyframes) : from, to, 50 %.
+            if not _KEYFRAME_STEP.match(selector):
+                errors.append(f"sélecteur global « {selector} » : il doit commencer par « .{name} »")
+            continue
+        for css_class in classes:
+            if not _is_component_class(name, css_class):
+                errors.append(
+                    f"sélecteur « {selector} » : commence par « .{name} » ou utilise des classes "
+                    f"préfixées (« .{name}__… »)"
+                )
+                break
     return errors

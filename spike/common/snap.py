@@ -3,6 +3,10 @@
 Les coordonnées d'un modèle de vision sont approximatives. Pour chaque côté d'un rectangle,
 on cherche, à quelques pixels près, la ligne où l'image change le plus nettement (séparation,
 changement de fond). Si aucun bord net n'est trouvé, le côté reste où le modèle l'a placé.
+
+La force d'une ligne est la **médiane** des différences sur toute la largeur (ou hauteur) du
+rectangle : une vraie séparation traverse tout le bloc, alors qu'une ligne de texte ne crée que
+des pics isolés (la moyenne les confondait).
 """
 
 from dataclasses import dataclass
@@ -14,7 +18,7 @@ from PIL import Image
 
 from common.images import Box
 
-# Différence moyenne de gris (0-255) en dessous de laquelle on ne considère pas qu'il y a un bord.
+# Différence médiane de gris (0-255) en dessous de laquelle on ne considère pas qu'il y a un bord.
 MIN_EDGE_STRENGTH = 6.0
 # Les bords de l'image comptent comme des bords très nets.
 BORDER_STRENGTH = 1_000.0
@@ -52,7 +56,7 @@ def _horizontal_line(maps: EdgeMaps, y: int, x0: int, x1: int, tolerance: int) -
         if row in (0, maps.height):
             strengths[row] = BORDER_STRENGTH
         else:
-            strengths[row] = float(maps.rows[row - 1, x0:x1].mean())
+            strengths[row] = float(np.median(maps.rows[row - 1, x0:x1]))
     return _best_line(strengths, y)
 
 
@@ -62,7 +66,7 @@ def _vertical_line(maps: EdgeMaps, x: int, y0: int, y1: int, tolerance: int) -> 
         if col in (0, maps.width):
             strengths[col] = BORDER_STRENGTH
         else:
-            strengths[col] = float(maps.cols[y0:y1, col - 1].mean())
+            strengths[col] = float(np.median(maps.cols[y0:y1, col - 1]))
     return _best_line(strengths, x)
 
 

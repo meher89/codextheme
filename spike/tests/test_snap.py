@@ -1,4 +1,4 @@
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from common.images import Box
 from common.snap import edge_maps, iou, snap_box
@@ -10,6 +10,18 @@ def test_snaps_approximate_box_onto_real_edges() -> None:
     # Le hero réel va de y=200 à y=800 ; le modèle s'est trompé de quelques dizaines de pixels.
     snapped = snap_box(maps, Box(0, 225, 1200, 550))
     assert snapped == Box(0, 200, 1200, 600)
+
+
+def test_prefers_a_full_width_boundary_over_a_line_of_text() -> None:
+    # Cas réel : menu foncé avec une ligne de texte blanc (y = 220 à 236), puis bandeau bleu à y = 253.
+    # Sur la vraie capture, le texte couvre au plus ~40 % de la largeur d'une ligne.
+    image = Image.new("RGB", (1900, 380), (37, 56, 74))
+    draw = ImageDraw.Draw(image)
+    for x in range(50, 1850, 180):
+        draw.rectangle((x, 220, x + 70, 236), fill=(255, 255, 255))
+    draw.rectangle((0, 253, 1899, 379), fill=(0, 133, 184))
+    snapped = snap_box(edge_maps(image), Box(0, 0, 1900, 256))
+    assert snapped.bottom == 253
 
 
 def test_snaps_to_image_borders() -> None:

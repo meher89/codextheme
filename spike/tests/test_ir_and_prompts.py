@@ -85,7 +85,17 @@ def test_unique_names() -> None:
     ]
 
 
-@pytest.mark.parametrize("version", ["detect.v1", "generate.v1"])
+def test_renames_sections_that_would_collide_with_bootstrap_classes() -> None:
+    used: set[str] = set()
+    assert [unique_name(n, used) for n in ("breadcrumb", "navbar", "hero", "breadcrumb")] == [
+        "breadcrumb-section",
+        "navbar-section",
+        "hero",
+        "breadcrumb-section-2",
+    ]
+
+
+@pytest.mark.parametrize("version", ["detect.v1", "generate.v1", "generate.v2"])
 def test_prompts_have_system_and_user_parts(version: str) -> None:
     prompt = load_prompt(version)
     assert prompt.system and prompt.user
