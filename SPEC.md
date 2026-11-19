@@ -177,6 +177,9 @@ Pas de dossier `js/` dans le MVP : seul `bootstrap.bundle.js` (CDN) est utilisé
 
 **Dans le MVP :**
 - **Comptes utilisateurs :** connexion avec **Google (OAuth) uniquement**.
+  - **Inscription** : une page « Créer un compte » où le client accepte les CGU et la politique de confidentialité (case obligatoire, non cochée par défaut), puis continue avec Google. Le compte est créé au retour de Google.
+  - **Connexion** : la page « Se connecter » propose Google directement, avec un lien vers l'inscription.
+  - L'acceptation des CGU est **enregistrée côté serveur** (version du document et date). Un utilisateur connecté qui n'a pas accepté la version en vigueur est redirigé vers une page d'acceptation avant d'utiliser l'application, y compris quand les CGU changent.
 - **Projets :** liste des projets, historique des générations, suppression.
 - **Quota gratuit :** **10 pages par utilisateur et par mois**, vérifié côté serveur.
 - **Anti-abus :** Cloudflare Turnstile à l'inscription et au lancement d'un job.
@@ -208,7 +211,18 @@ Pas de dossier `js/` dans le MVP : seul `bootstrap.bundle.js` (CDN) est utilisé
 
 Objectif : valider la faisabilité **avant** de construire l'application.
 
-**Jeu de test :** 20 captures fournies par l'équipe : **15 pages e-commerce + 5 pages génériques** (landing, connexion).
+La phase 0 se fait en deux temps, pour limiter les coûts :
+
+| | **Phase 0a — réduite (en cours)** | **Phase 0b — complète** |
+|---|---|---|
+| Images | 1 à 3 captures | 20 captures (ci-dessous) |
+| Fournisseur d'IA | Configurable : Gemini (offre gratuite) ou Ollama (local) pour les essais, Claude si des crédits sont achetés | Claude (un ou plusieurs modèles comparés) |
+| Références dessinées à la main | Facultatives | Au moins 5 |
+| Résultat attendu | Voir un premier résultat (rectangles + code) pour **décider d'acheter ou non des crédits Claude** | Les chiffres qui tranchent Q2, Q3, Q4 et Q6 |
+
+Les résultats de la phase 0a sont indicatifs : un modèle gratuit ou local ne prédit pas la qualité de Claude.
+
+**Jeu de test (phase 0b) :** 20 captures fournies par l'équipe : **15 pages e-commerce + 5 pages génériques** (landing, connexion).
 
 **À mesurer :**
 - la **précision des rectangles** (IoU, recouvrement avec une référence dessinée à la main), avant et après l'ajustement OpenCV ;
@@ -233,7 +247,7 @@ Objectif : valider la faisabilité **avant** de construire l'application.
 | Base de données | PostgreSQL + Drizzle ORM |
 | Authentification | Better Auth (Google OAuth dans le MVP) |
 | Service IA | **Python 3.12 + FastAPI + Celery + Redis** |
-| Vision / génération | Modèle de vision (API Claude) avec sortie JSON structurée + OpenCV |
+| Vision / génération | Modèle de vision avec sortie JSON structurée + OpenCV. Fournisseur configurable (`AI_PROVIDER`) : Claude en cible ; Gemini (offre gratuite), Ollama (local) ou `fake` (simulé) pour les essais |
 | Contrôle qualité (hors ligne) | Playwright + SSIM + comparaison de layout, dans `spike/` puis en CI |
 | Stockage | Compatible S3 (RustFS en local, Cloudflare R2 en production) |
 | Anti-abus / suivi | Cloudflare Turnstile, Sentry, logs structurés |
@@ -293,6 +307,7 @@ Objectif : valider la faisabilité **avant** de construire l'application.
 - **Politique de confidentialité** : données collectées, durées de conservation (30 jours / 12 mois), envoi des images à un fournisseur d'IA situé hors de l'UE, droits RGPD.
 - **DPA (accords de traitement des données)** avec les sous-traitants : Anthropic, hébergeur, Cloudflare (stockage R2 et anti-robots Turnstile, dont le script est chargé dans le navigateur), Google (connexion OAuth), Sentry (configuré sans données personnelles).
 - **Recueil du consentement** : case d'opt-in explicite, non cochée par défaut, retirable à tout moment, avec trace horodatée en base.
+- **Offres gratuites des fournisseurs d'IA** : leurs conditions autorisent souvent la réutilisation des données envoyées (entraînement, relecture humaine). Elles sont réservées aux **essais internes** avec nos propres captures, **jamais** aux images des clients. En production, seul un fournisseur payant avec un DPA est autorisé.
 
 ---
 
@@ -321,3 +336,5 @@ Mesurés sur les **20 captures de test** (15 e-commerce + 5 génériques) fourni
 | Q6 | **Celery ou arq** pour le worker. | Après la phase 0 |
 | Q7 | **Service d'envoi d'e-mails** (si on ajoute l'e-mail + mot de passe). | Après le MVP |
 | Q8 | **Remboursement du quota quand un job échoue.** Aujourd'hui, la page est rendue seulement si le worker est injoignable. Faut-il la rendre aussi en cas d'erreur interne (`internal_error`, notre faute) ? Et pour une image refusée (`invalid_image`, `image_too_large`) ? | Avant la bêta |
+| Q9 | **Pages très hautes.** Les modèles de vision réduisent l'image (Claude : 2 576 px max sur le grand côté) : une page de 1 920 × 6 000 px est vue à environ 824 px de large. Faut-il un découpage en tuiles malgré l'exclusion du MVP ? | Après la phase 0 (mesure) |
+| Q10 | **Fournisseur d'IA en production** (Claude, ou autre). | Après la phase 0a |

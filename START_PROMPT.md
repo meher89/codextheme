@@ -43,11 +43,14 @@ et commite avec un message clair.
 
 ## PROMPT 2 — Prototype IA (Phase 0)
 
-> Avant ce prompt : créez le dossier `spike/samples/`, ajoutez-y les 20 captures
-> du jeu de test (15 pages e-commerce + 5 pages génériques : landing, connexion),
-> et préparez votre clé API Anthropic (console.anthropic.com).
-> Pour mesurer la précision des rectangles, dessinez à la main la référence
-> (`spike/samples/<image>.ref.json`) d'au moins 5 images.
+> **Phase 0a (réduite) :** créez le dossier `spike/samples/` et ajoutez-y **au moins
+> 1 capture**. Choisissez le fournisseur d'IA dans `.env` (`AI_PROVIDER`) : `gemini`
+> (clé gratuite sur aistudio.google.com, essais internes uniquement), `ollama` (local),
+> `claude` (clé sur console.anthropic.com, payant) ou `fake` (simulé, sans IA).
+>
+> **Phase 0b (complète) :** les 20 captures du jeu de test (15 pages e-commerce +
+> 5 pages génériques : landing, connexion), une clé API Anthropic, et la référence
+> dessinée à la main (`spike/samples/<image>.ref.json`) d'au moins 5 images.
 
 ```
 Crée une branche feature/spike-ia.

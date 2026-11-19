@@ -32,8 +32,10 @@ L'IA détecte automatiquement les sections de l'image (header, footer, hero, pro
 
 | Phase | Objectif | Statut |
 |---|---|---|
-| 0 | Prototype IA (`spike/`) sur 20 captures (15 e-commerce + 5 génériques) : précision des rectangles, coût et temps par page, score composite, prompt caching | ⏳ |
-| 1 | Fondations : monorepo, Docker, connexion Google, upload présigné, file d'attente, Sentry | ⏳ |
+| 0a | Prototype IA réduit (`spike/`) sur 1 à 3 captures, fournisseur configurable (Gemini / Ollama gratuits, Claude) : premier résultat visible pour décider d'acheter des crédits Claude | 🚧 |
+| 0b | Prototype complet sur 20 captures (15 e-commerce + 5 génériques) : précision des rectangles, coût et temps par page, score composite, prompt caching | ⏳ |
+| 1 | Fondations : monorepo, Docker, connexion Google, upload présigné, file d'attente, Sentry. *L'analyse est encore simulée : le job se termine sans résultat visible.* | ✅ |
+| 1b | Page d'inscription (acceptation des CGU) + Google | ⏳ |
 | 2 | Job 1 : détection IA des sections → JSON validé, ajustement OpenCV | ⏳ |
 | 3 | Éditeur visuel des zones (sélection, renommage, changement de catégorie, ajout, suppression, déplacement, redimensionnement, annuler / rétablir) | ⏳ |
 | 4 | Job 2 : tokens de page, génération HTML + Bootstrap par composant, vérifications automatiques | ⏳ |
@@ -268,6 +270,10 @@ TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 NUXT_PUBLIC_SENTRY_DSN=
 PREVIEW_ORIGIN=http://localhost:3001
 FREE_PAGES_PER_MONTH=10
+AI_PROVIDER=fake                  # fake | gemini | ollama | claude
+AI_MODEL=                         # vide = modèle par défaut du fournisseur
+GEMINI_API_KEY=                   # offre gratuite : essais internes uniquement
+OLLAMA_URL=http://localhost:11434
 ANTHROPIC_API_KEY=
 ```
 
@@ -339,7 +345,7 @@ Pour viser d'autres ports : `E2E_BASE_URL=http://localhost:3002 WORKER_URL=http:
 | 3 | Regarder le badge du tableau de bord | « 0 / 10 pages ce mois-ci » |
 | 4 | « Créer un projet », puis déposer un fichier PDF ou une image de plus de 10 Mo | Message d'erreur, rien n'est envoyé |
 | 5 | Déposer une capture PNG, JPG ou WEBP, attendre le widget, puis « Importer et lancer l'analyse » | Barre d'envoi jusqu'à 100 %, puis page du projet |
-| 6 | Suivre le statut du job | Étapes « récupération de l'image », « vérification », « analyse », « enregistrement », puis **Terminé** (100 %) |
+| 6 | Suivre le statut du job | Étapes « récupération de l'image », « vérification », « analyse », « enregistrement », puis **Terminé** (100 %). Aucun résultat n'est encore affiché : l'analyse est simulée tant que l'IA n'est pas branchée (phase 2). C'est normal |
 | 7 | Retour au tableau de bord | Projet « Terminé » ; quota « 1 / 10 » |
 | 8 | Arrêter le worker (`Ctrl + C` sur `pnpm dev`, puis relancer seulement `pnpm --filter web dev`) et lancer une analyse | « Service d'analyse indisponible », page non décomptée |
 

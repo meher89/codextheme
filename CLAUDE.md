@@ -13,10 +13,10 @@ Un SaaS qui analyse une image d'interface (capture d'écran, maquette), détecte
 - **Application web :** Nuxt 4 + Vue 3 + TypeScript strict + Tailwind + shadcn-vue + Pinia + Zod
 - **Éditeur de zones :** Konva.js (vue-konva) · **Affichage du code :** Monaco Editor (lecture seule dans le MVP)
 - **Base de données :** PostgreSQL + Drizzle ORM (gérée uniquement par l'app Nuxt)
-- **Auth :** Better Auth, Google OAuth uniquement dans le MVP · **Paiements (après le MVP) :** Stripe
+- **Auth :** Better Auth, Google OAuth uniquement dans le MVP (page d'inscription avec acceptation des CGU, puis Google) · **Paiements (après le MVP) :** Stripe
 - **Anti-abus et suivi :** Cloudflare Turnstile, Sentry, logs structurés
 - **Service IA :** Python 3.12 + FastAPI + Celery + Redis, géré avec uv
-- **IA :** modèle de vision (API Claude) avec sortie JSON structurée + OpenCV
+- **IA :** modèle de vision avec sortie JSON structurée + OpenCV. **Fournisseur configurable** (`AI_PROVIDER` : `fake`, `ollama`, `gemini`, `claude`). Claude est la cible ; les autres fournisseurs servent aux essais gratuits (voir SPEC.md § 4, phase 0a). Tout appel à l'IA passe par une interface unique, jamais par le SDK d'un fournisseur directement dans le pipeline
 - **Contrôle qualité :** Playwright + score composite (SSIM + layout), calculé hors ligne dans le MVP
 - **Stockage :** compatible S3 (RustFS en local, Cloudflare R2 en production). Upload par **URL présignée PUT** uniquement : R2 ne gère pas le POST présigné
 - **Monorepo :** pnpm workspaces + Turborepo · **Environnement de dev :** Docker Compose
