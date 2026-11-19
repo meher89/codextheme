@@ -18,6 +18,13 @@ TEST_ENV = {
     "S3_SECRET_KEY": "test",
     "WEB_URL": "http://web.test",
     "INTERNAL_CALLBACK_SECRET": "test-secret-0123456789-0123456789-abcdef",
+    # Jamais de vrai fournisseur d'IA ni de vraie clé pendant les tests.
+    "APP_ENV": "development",
+    "AI_PROVIDER": "fake",
+    "AI_MODEL": "",
+    "AI_PAID_PLAN": "false",
+    "GEMINI_API_KEY": "",
+    "ANTHROPIC_API_KEY": "",
 }
 os.environ.update(TEST_ENV)
 

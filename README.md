@@ -244,7 +244,20 @@ Fonctionnement d'un job :
 3. La tâche télécharge l'image, vérifie son type réel et sa taille, effectue le traitement, puis écrit le résultat sur S3.
 4. Elle appelle ensuite `POST /api/internal/jobs/callback`. Ce callback est signé et relancé en cas d'échec.
 
-L'analyse IA est encore **simulée** : elle produit une IR vide mais valide. Elle sera branchée après la phase 0.
+**Détection (job 1) : branchée sur l'IA.** Le module `app/llm/` reprend le prototype `spike/` :
+- fournisseur choisi par `AI_PROVIDER` (`fake` par défaut, gratuit et sans réseau) ;
+- prompts versionnés dans `app/llm/prompts/` ;
+- validation par les modèles Pydantic générés, avec 2 relances au plus ;
+- recalage OpenCV ;
+- budget d'appels par job (`AI_DETECTION_MAX_CALLS`) ;
+- limiteur de débit Redis (`AI_REQUESTS_PER_MINUTE`) ;
+- cache par hash d'image (7 jours).
+
+Le coût en tokens et la version du prompt sont renvoyés au web avec le résultat.
+
+En production (`APP_ENV=production`), le worker refuse `fake`, et refuse `gemini` ou `claude` sans `AI_PAID_PLAN=true` (SPEC.md § 7).
+
+**Génération (job 2) : encore simulée.** Elle produit un ZIP minimal (étape C de la feuille de route).
 
 ### Variables d'environnement
 

@@ -4,10 +4,14 @@ version = "0.1.0"
 description = "Service IA : détection des sections et génération du code (FastAPI + Celery)"
 requires-python = "==3.12.*"
 dependencies = [
+    "anthropic==2.8.0",
     "boto3==1.44.3",
     "celery[redis]==5.7.0",
     "fastapi==0.163.1",
+    "google-genai==3.3.0",
     "httpx==0.28.1",
+    "numpy==2.5.5",
+    "opencv-python-headless==4.14.0.94",
     "pillow==13.0.0",
     "pydantic==2.14.3",
     "pydantic-settings==2.16.3",
@@ -47,7 +51,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["^\\.venv/"]
 
 [[tool.mypy.overrides]]
-module = ["moto", "moto.*"]
+module = ["moto", "moto.*", "cv2", "cv2.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

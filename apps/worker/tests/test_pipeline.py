@@ -5,11 +5,17 @@ import zipfile
 import pytest
 
 from app.callback import CallbackError
+from app.llm.calls import BudgetExceededError, CallFailedError, CallRecord
+from app.llm.detect import DetectionResult, Detector
+from app.llm.providers.fake import FakeProvider
+from app.llm.vision import ProviderError
 from app.models.ir import IrDocument
 from app.models.worker import JobCallback
 from app.pipeline import run_job
 from app.storage import S3Storage
 from tests.conftest import PROJECT_ID, USER_ID, image_bytes, job_request, source_key
+
+DETECTOR = Detector(FakeProvider(), max_calls=3)
 
 
 class Recorder:
@@ -38,7 +44,7 @@ def test_detection_writes_valid_ir_before_success_callback(storage: S3Storage) -
     request = job_request("detection")
     notify = Recorder()
 
-    run_job(request, storage, notify)
+    run_job(request, storage, notify, DETECTOR)
 
     assert notify.keys == [
         "progress:download",
@@ -53,13 +59,16 @@ def test_detection_writes_valid_ir_before_success_callback(storage: S3Storage) -
     ir = IrDocument.model_validate(stored)
     assert (ir.image.width, ir.image.height) == (1920, 960)
     assert (ir.image.originalWidth, ir.image.originalHeight) == (2400, 1200)
+    assert [s.name for s in ir.sections] == ["header", "hero", "product-list", "footer"]
+    assert "null" not in json.dumps(stored), "les champs vides sont omis (format attendu par Zod)"
+    assert final.promptVersion == "detect.v1" and final.usage is not None
 
 
 def test_generation_writes_zip(storage: S3Storage) -> None:
     _put_source(storage, image_bytes(800, 600))
     notify = Recorder()
 
-    run_job(job_request("generation"), storage, notify)
+    run_job(job_request("generation"), storage, notify, DETECTOR)
 
     final = notify.events[-1]
     assert final.event == "succeeded" and final.resultKey is not None
@@ -70,7 +79,7 @@ def test_generation_writes_zip(storage: S3Storage) -> None:
 
 def test_missing_image_fails_with_invalid_image(storage: S3Storage) -> None:
     notify = Recorder()
-    run_job(job_request(), storage, notify)
+    run_job(job_request(), storage, notify, DETECTOR)
     final = notify.events[-1]
     assert final.event == "failed" and final.error is not None
     assert final.error.code == "invalid_image"
@@ -79,7 +88,7 @@ def test_missing_image_fails_with_invalid_image(storage: S3Storage) -> None:
 def test_fake_image_is_rejected(storage: S3Storage) -> None:
     _put_source(storage, b"<svg onload=alert(1)>")
     notify = Recorder()
-    run_job(job_request(), storage, notify)
+    run_job(job_request(), storage, notify, DETECTOR)
     final = notify.events[-1]
     assert final.error is not None and final.error.code == "invalid_image"
     assert "succeeded" not in notify.keys
@@ -88,7 +97,7 @@ def test_fake_image_is_rejected(storage: S3Storage) -> None:
 def test_too_tall_image_fails_with_image_too_large(storage: S3Storage) -> None:
     _put_source(storage, image_bytes(100, 7000))
     notify = Recorder()
-    run_job(job_request(), storage, notify)
+    run_job(job_request(), storage, notify, DETECTOR)
     final = notify.events[-1]
     assert final.error is not None and final.error.code == "image_too_large"
 
@@ -96,11 +105,38 @@ def test_too_tall_image_fails_with_image_too_large(storage: S3Storage) -> None:
 def test_lost_progress_callback_does_not_stop_the_job(storage: S3Storage) -> None:
     _put_source(storage, image_bytes(800, 600))
     notify = Recorder(fail_on="progress:validate")
-    run_job(job_request(), storage, notify)
+    run_job(job_request(), storage, notify, DETECTOR)
     assert notify.keys[-1] == "succeeded"
 
 
 def test_undelivered_final_callback_is_raised_for_celery_retry(storage: S3Storage) -> None:
     _put_source(storage, image_bytes(800, 600))
     with pytest.raises(CallbackError):
-        run_job(job_request(), storage, Recorder(fail_on="succeeded"))
+        run_job(job_request(), storage, Recorder(fail_on="succeeded"), DETECTOR)
+
+
+class FailingDetector:
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def detect(self, data: bytes) -> DetectionResult:
+        raise self.error
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (BudgetExceededError("budget"), "budget_exceeded"),
+        (
+            CallFailedError(CallRecord("detect", "détection", "fake", "fake", "detect.v1")),
+            "ai_invalid_output",
+        ),
+        (ProviderError("Gemini : 503"), "internal_error"),
+    ],
+)
+def test_ai_errors_become_job_error_codes(storage: S3Storage, error: Exception, code: str) -> None:
+    _put_source(storage, image_bytes(800, 600))
+    notify = Recorder()
+    run_job(job_request(), storage, notify, FailingDetector(error))
+    final = notify.events[-1]
+    assert final.event == "failed" and final.error is not None and final.error.code == code
