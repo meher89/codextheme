@@ -1,8 +1,17 @@
 <script setup lang="ts">
 const props = defineProps<{ jobId: string }>()
+// Prévient la page quand le job vient de se terminer pendant qu'on le suivait.
+const emit = defineEmits<{ finished: [status: 'succeeded' | 'failed'] }>()
 
 const { t, te } = useI18n()
-const { job } = useJobPolling(() => props.jobId)
+const { job, finished } = useJobPolling(() => props.jobId)
+
+watch(finished, (isFinished, wasFinished) => {
+  const status = job.value?.status
+  if (isFinished && !wasFinished && (status === 'succeeded' || status === 'failed')) {
+    emit('finished', status)
+  }
+})
 
 const stepLabel = computed(() => {
   const step = job.value?.step

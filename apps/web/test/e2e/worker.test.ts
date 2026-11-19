@@ -23,6 +23,7 @@ interface JobStatus {
 
 let user: TestUser
 let jobId: string
+let projectId: string
 
 async function waitForEnd(id: string): Promise<JobStatus> {
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -36,7 +37,9 @@ async function waitForEnd(id: string): Promise<JobStatus> {
 beforeAll(async () => {
   await assertStackIsRunning()
   user = await createUser()
-  const { projectId, upload } = await createProject(user)
+  const created = await createProject(user)
+  projectId = created.projectId
+  const upload = created.upload
   await putImage(upload.url, PNG)
   const response = await api(user, `/api/projects/${projectId}/jobs`, {
     method: 'POST',
@@ -53,6 +56,21 @@ describe('analyse par le worker', () => {
     const { rows } = await db.query('SELECT ir, started_at FROM jobs WHERE id = $1', [jobId])
     expect(rows[0].ir.irVersion).toBe('0.1.0')
     expect(rows[0].started_at).not.toBeNull()
+  })
+
+  it('renvoie au client les sections détectées et une URL d’image temporaire', async () => {
+    const response = await api(user, `/api/projects/${projectId}`)
+    const project = (await response.json()) as {
+      imageUrl: string | null
+      detection: { jobId: string; ir: { sections: unknown[] } } | null
+    }
+    expect(project.detection?.jobId).toBe(jobId)
+    expect(Array.isArray(project.detection?.ir.sections)).toBe(true)
+    expect(project.imageUrl).toContain('X-Amz-Signature=')
+
+    const image = await fetch(project.imageUrl ?? '')
+    expect(image.status).toBe(200)
+    expect(image.headers.get('content-type')).toBe('image/png')
   })
 
   it('reçoit chaque étape une seule fois', async () => {

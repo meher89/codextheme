@@ -1,20 +1,39 @@
-import { desc } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { jobs } from '../../../db/schema'
 
-// Détail d'un projet de l'utilisateur et historique de ses jobs.
+// Détail d'un projet de l'utilisateur : historique des jobs, image (URL signée temporaire)
+// et résultat de la dernière détection réussie.
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const project = await requireOwnedProject(user.id, getIdParam(event))
-  const projectJobs = await useDb().query.jobs.findMany({
-    where: (job, { eq }) => eq(job.projectId, project.id),
+  const db = useDb()
+  const projectJobs = await db.query.jobs.findMany({
+    where: eq(jobs.projectId, project.id),
     orderBy: desc(jobs.createdAt),
     columns: { id: true, type: true, status: true, progress: true, createdAt: true },
   })
+  const detection = await db.query.jobs.findFirst({
+    where: and(
+      eq(jobs.projectId, project.id),
+      eq(jobs.type, 'detection'),
+      eq(jobs.status, 'succeeded'),
+    ),
+    orderBy: desc(jobs.createdAt),
+    columns: { id: true, ir: true, finishedAt: true },
+  })
+  const imageKey = project.imageKey
+  const imageUrl =
+    imageKey && isKeyOwnedBy(imageKey, user.id) ? await createDownloadUrl(imageKey) : null
+
   return {
     id: project.id,
     name: project.name,
     retentionConsent: project.retentionConsent,
     createdAt: project.createdAt,
     jobs: projectJobs,
+    imageUrl,
+    detection: detection?.ir
+      ? { jobId: detection.id, finishedAt: detection.finishedAt, ir: detection.ir }
+      : null,
   }
 })

@@ -72,6 +72,15 @@ export async function headObject(key: string): Promise<StoredObjectInfo | null> 
   }
 }
 
+const DOWNLOAD_URL_TTL_SECONDS = 5 * 60
+
+// URL de lecture signée et temporaire : le navigateur affiche l'image sans que le stockage soit
+// public. À n'appeler qu'après avoir vérifié que la ressource appartient à l'utilisateur.
+export async function createDownloadUrl(key: string): Promise<string> {
+  const command = new GetObjectCommand({ Bucket: useServerEnv().S3_BUCKET, Key: key })
+  return getSignedUrl(useS3(), command, { expiresIn: DOWNLOAD_URL_TTL_SECONDS })
+}
+
 // Lit un petit fichier texte (ex. l'IR JSON produite par le worker), avec une taille maximale.
 export async function readTextObject(key: string, maxBytes: number): Promise<string> {
   const result = await useS3().send(

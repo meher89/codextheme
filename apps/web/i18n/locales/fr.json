@@ -73,7 +73,9 @@
     "title": "Projet",
     "description": "Suivi de l'analyse et de la génération.",
     "noJobTitle": "Import incomplet",
-    "noJob": "L'image n'a pas encore été envoyée ou l'analyse n'a pas démarré."
+    "noJob": "L'image n'a pas encore été envoyée ou l'analyse n'a pas démarré.",
+    "resultTitle": "Sections détectées",
+    "resultDescription": "Survolez une section pour la repérer sur l'image. La correction des zones arrivera avec l'éditeur."
   },
   "jobs": {
     "type": {
@@ -109,5 +111,30 @@
     "notFound": "Page introuvable",
     "generic": "Une erreur est survenue",
     "backHome": "Retour à l'accueil"
+  },
+  "sections": {
+    "imageLabel": "Capture avec {count} section(s) détectée(s)",
+    "imageError": "L'image n'a pas pu être chargée. Rechargez la page.",
+    "listTitle": "Sections",
+    "empty": "Aucune section détectée.",
+    "confidence": "{value} %",
+    "categories": {
+      "header": "En-tête",
+      "footer": "Pied de page",
+      "sidebar": "Barre latérale",
+      "breadcrumb": "Fil d'Ariane",
+      "hero": "Hero",
+      "banner": "Bannière",
+      "product-card": "Carte produit",
+      "product-list": "Liste de produits",
+      "product-details": "Fiche produit",
+      "product-gallery": "Galerie produit",
+      "cart": "Panier",
+      "modal": "Fenêtre modale",
+      "form": "Formulaire",
+      "button": "Bouton",
+      "auth": "Connexion / inscription",
+      "custom": "Section personnalisée"
+    }
   }
 }
