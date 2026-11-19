@@ -1,0 +1,11 @@
+{
+  "name": "spike",
+  "private": true,
+  "description": "Phase 0 : prototype IA en Python (uv). Ces scripts permettent à Turborepo de le vérifier.",
+  "scripts": {
+    "lint": "uv run ruff check . && uv run ruff format --check .",
+    "format": "uv run ruff format .",
+    "typecheck": "uv run mypy .",
+    "test": "uv run pytest"
+  }
+}

@@ -1,0 +1,49 @@
+[project]
+name = "codextheme-spike"
+version = "0.1.0"
+description = "Phase 0 : prototype de détection et de génération (fournisseur d'IA configurable)"
+requires-python = "==3.12.*"
+dependencies = [
+    "anthropic==2.8.0",
+    "google-genai==3.3.0",
+    "httpx==0.28.1",
+    "jsonschema==4.26.0",
+    "numpy==2.5.5",
+    "opencv-python-headless==4.14.0.94",
+    "pillow==13.0.0",
+    "pydantic-settings==2.16.3",
+]
+
+[dependency-groups]
+dev = [
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "ruff==0.17.5",
+    "types-jsonschema==4.26.0.20261006",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ['^\.venv/', '^output/']
+
+[[tool.mypy.overrides]]
+module = ["cv2", "cv2.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
