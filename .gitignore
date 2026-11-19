@@ -31,3 +31,4 @@ spike/samples/*.webp
 *.log
 .DS_Store
 Thumbs.db
+spike/report.md
