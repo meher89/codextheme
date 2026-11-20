@@ -1,5 +1,5 @@
 import { and, eq, gte } from 'drizzle-orm'
-import { jobs } from '../db/schema'
+import { jobs, projects } from '../db/schema'
 
 const logger = useLogger('generation')
 
@@ -34,14 +34,22 @@ export async function launchGeneration(detection: JobRow): Promise<string | null
     .returning({ id: jobs.id })
   if (!job) return null
 
-  const projectDir = detection.imageKey.slice(0, detection.imageKey.lastIndexOf('/'))
-  const irKey = `${projectDir}/jobs/${job.id}/input-ir.json`
+  const project = await db.query.projects.findFirst({
+    where: eq(projects.id, detection.projectId),
+    columns: { mode: true },
+  })
+  // Mode composants : la génération recadre les sections dans l'image assemblée.
+  const imageKey =
+    project?.mode === 'components'
+      ? compositeKeyOf(detection.userId, detection.projectId)
+      : detection.imageKey
+  const irKey = `${projectDirOf(detection.imageKey)}/jobs/${job.id}/input-ir.json`
   try {
     await writeTextObject(irKey, JSON.stringify(detection.ir), 'application/json')
     await dispatchJobToWorker({
       jobId: job.id,
       jobType: 'generation',
-      imageKey: detection.imageKey,
+      imageKey,
       irKey,
       callbackUrl: jobCallbackUrl(),
     })

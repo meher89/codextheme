@@ -14,7 +14,7 @@ export type CallbackOutcome = 'applied' | 'duplicate'
 
 // Le résultat doit se trouver dans le dossier du job, chez le bon utilisateur.
 export function isExpectedResultKey(job: JobRow, resultKey: string): boolean {
-  const projectDir = job.imageKey.slice(0, job.imageKey.lastIndexOf('/'))
+  const projectDir = projectDirOf(job.imageKey)
   return (
     isKeyOwnedBy(resultKey, job.userId) && resultKey.startsWith(`${projectDir}/jobs/${job.id}/`)
   )

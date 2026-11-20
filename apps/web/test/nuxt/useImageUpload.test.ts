@@ -51,7 +51,12 @@ describe('checkImageFile (vérifications dans le navigateur)', () => {
 })
 
 describe('useImageUpload', () => {
-  const input = { file: fakeFile('image/png'), name: 'Boutique', retentionConsent: false }
+  const input = {
+    mode: 'page' as const,
+    file: fakeFile('image/png'),
+    name: 'Boutique',
+    retentionConsent: false,
+  }
 
   it('traduit un quota atteint (429) en message dédié', async () => {
     registerEndpoint('/api/projects', {

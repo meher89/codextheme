@@ -69,32 +69,68 @@ function toUploadError(error: unknown): UploadError {
   return new UploadError('failed')
 }
 
-export interface UploadInput {
+export interface ComponentUpload {
   file: File
+  kind: ComponentKind
+  name: string
+}
+
+interface CommonInput {
   name: string
   retentionConsent: boolean
   captchaToken: string
+}
+
+// Mode page : une capture. Mode composants : une image par composant (SPEC § 2, étape 1).
+export type UploadInput =
+  | (CommonInput & { mode: 'page'; file: File })
+  | (CommonInput & { mode: 'components'; components: ComponentUpload[] })
+
+function projectBody(input: UploadInput): CreateProjectBody {
+  const common = { name: input.name, retentionConsent: input.retentionConsent }
+  if (input.mode === 'page') {
+    return { mode: 'page', ...common, contentType: fileType(input.file), size: input.file.size }
+  }
+  return {
+    mode: 'components',
+    ...common,
+    images: input.components.map((component) => ({
+      kind: component.kind,
+      name: component.name,
+      contentType: fileType(component.file),
+      size: component.file.size,
+    })),
+  }
+}
+
+function fileType(file: File): ImageContentType {
+  const type = imageContentTypes.find((allowed) => allowed === file.type)
+  if (!type) throw new UploadError('invalidType')
+  return type
 }
 
 export function useImageUpload() {
   const progress = ref(0)
   const uploading = ref(false)
 
-  // Crée le projet, envoie l'image, puis lance l'analyse. Renvoie l'identifiant du projet.
+  // Crée le projet, envoie les images, puis lance l'analyse. Renvoie l'identifiant du projet.
   async function upload(input: UploadInput): Promise<string> {
     uploading.value = true
     progress.value = 0
     try {
-      const { projectId, upload: target } = await $fetch('/api/projects', {
+      const files = input.mode === 'page' ? [input.file] : input.components.map((c) => c.file)
+      const { projectId, uploads } = await $fetch('/api/projects', {
         method: 'POST',
-        body: {
-          name: input.name,
-          contentType: input.file.type,
-          size: input.file.size,
-          retentionConsent: input.retentionConsent,
-        },
+        body: projectBody(input),
       })
-      await putFile(target, input.file, (percent) => (progress.value = percent))
+      // Une image après l'autre ; la barre montre la progression de l'ensemble.
+      for (const [index, file] of files.entries()) {
+        const target = uploads[index]
+        if (!target) throw new UploadError('failed')
+        await putFile(target, file, (percent) => {
+          progress.value = Math.round((index * 100 + percent) / files.length)
+        })
+      }
       await $fetch(`/api/projects/${projectId}/jobs`, {
         method: 'POST',
         headers: { 'x-captcha-response': input.captchaToken },

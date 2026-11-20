@@ -34,6 +34,12 @@
           "type": "string",
           "format": "uri"
         },
+        "manifestKey": {
+          "description": "Mode composants : clé S3 de la liste ordonnée des images (une par composant). Le worker les assemble en une seule page.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
         "irKey": {
           "description": "Clé S3 de l'IR à générer (préfixée par l'identifiant utilisateur). Obligatoire pour un job de génération ; vérifié par le worker.",
           "type": "string",

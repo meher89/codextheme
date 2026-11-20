@@ -81,7 +81,13 @@ export interface CreatedProject {
 export async function createProject(user: TestUser, size = PNG.length): Promise<CreatedProject> {
   const response = await api(user, '/api/projects', {
     method: 'POST',
-    body: JSON.stringify({ name: 'E2E', contentType: 'image/png', size, retentionConsent: true }),
+    body: JSON.stringify({
+      mode: 'page',
+      name: 'E2E',
+      contentType: 'image/png',
+      size,
+      retentionConsent: true,
+    }),
   })
   if (response.status !== 201) throw new Error(`création du projet : ${response.status}`)
   return (await response.json()) as CreatedProject

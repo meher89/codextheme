@@ -20,6 +20,12 @@ class JobRequest(BaseModel):
         min_length=1,
     )
     callbackUrl: AnyUrl = Field(..., description="URL du callback interne de l'application web.")
+    manifestKey: str | None = Field(
+        None,
+        description="Mode composants : clé S3 de la liste ordonnée des images (une par composant). Le worker les assemble en une seule page.",
+        max_length=512,
+        min_length=1,
+    )
     irKey: str | None = Field(
         None,
         description="Clé S3 de l'IR à générer (préfixée par l'identifiant utilisateur). Obligatoire pour un job de génération ; vérifié par le worker.",

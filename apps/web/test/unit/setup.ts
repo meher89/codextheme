@@ -2,6 +2,7 @@ import { afterAll, vi } from 'vitest'
 import { closeDb, useDb } from '../../server/utils/db'
 import type { ServerEnv } from '../../server/utils/env'
 import { useLogger } from '../../server/utils/logger'
+import { compositeKeyOf, projectDirOf } from '../../server/utils/manifest'
 import { isKeyOwnedBy } from '../../server/utils/s3'
 import { loadRootEnv, requireEnv } from '../env'
 
@@ -31,5 +32,7 @@ vi.stubGlobal('useServerEnv', () => testEnv)
 vi.stubGlobal('useDb', useDb)
 vi.stubGlobal('isKeyOwnedBy', isKeyOwnedBy)
 vi.stubGlobal('useLogger', useLogger)
+vi.stubGlobal('projectDirOf', projectDirOf)
+vi.stubGlobal('compositeKeyOf', compositeKeyOf)
 
 afterAll(closeDb)

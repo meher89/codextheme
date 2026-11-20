@@ -3,19 +3,15 @@ import { jobs } from '../../../db/schema'
 
 const logger = useLogger('jobs')
 
-// Étape 2 de l'import : confirme que l'image est bien arrivée, consomme une page du quota,
-// crée le job de détection et le transmet au worker. Protégé par Turnstile.
+// Étape 2 de l'import : confirme que les images sont bien arrivées, consomme le quota
+// (mode page : 1 page, mode composants : 1 page par image), crée le job de détection et le
+// transmet au worker. Protégé par Turnstile.
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const projectId = getIdParam(event)
   await requireTurnstile(event)
 
   const project = await requireOwnedProject(user.id, projectId)
-  const imageKey = project.imageKey
-  if (!imageKey || !isKeyOwnedBy(imageKey, user.id)) {
-    throw createError({ statusCode: 400, statusMessage: 'Image manquante' })
-  }
-
   const db = useDb()
   const activeJob = await db.query.jobs.findFirst({
     where: and(
@@ -26,11 +22,26 @@ export default defineEventHandler(async (event) => {
   })
   if (activeJob) throw createError({ statusCode: 409, statusMessage: 'Analyse déjà lancée' })
 
-  await assertUploadedImageIsValid(imageKey)
+  const images = project.mode === 'components' ? await listProjectImages(projectId) : []
+  const imageKeys =
+    project.mode === 'components' ? images.map((i) => i.imageKey) : [project.imageKey]
+  if (!imageKeys.length || imageKeys.some((key) => !key || !isKeyOwnedBy(key, user.id))) {
+    throw createError({ statusCode: 400, statusMessage: 'Image manquante' })
+  }
+  const keys = imageKeys as string[]
+  await Promise.all(keys.map(assertUploadedImageIsValid))
+
+  let manifestKey: string | undefined
+  if (project.mode === 'components') {
+    manifestKey = manifestKeyOf(user.id, projectId)
+    await writeTextObject(manifestKey, JSON.stringify(buildManifest(images)), 'application/json')
+  }
 
   const now = new Date()
+  const pages = keys.length
+  const imageKey = keys[0] as string
   const job = await db.transaction(async (tx) => {
-    if (!(await consumePageQuota(tx, user.id, now))) {
+    if (!(await consumePageQuota(tx, user.id, now, pages))) {
       throw createError({ statusCode: 429, statusMessage: 'Quota mensuel atteint' })
     }
     const [created] = await tx
@@ -47,6 +58,7 @@ export default defineEventHandler(async (event) => {
       jobId: job.id,
       jobType: 'detection',
       imageKey,
+      ...(manifestKey && { manifestKey }),
       callbackUrl: jobCallbackUrl(),
     })
   } catch (error) {
@@ -56,12 +68,12 @@ export default defineEventHandler(async (event) => {
         .update(jobs)
         .set({ status: 'failed', error: 'worker_unavailable', finishedAt: new Date() })
         .where(eq(jobs.id, job.id))
-      await refundPageQuota(tx, user.id, currentMonth(now))
+      await refundPageQuota(tx, user.id, currentMonth(now), pages)
     })
     throw createError({ statusCode: 503, statusMessage: 'Service d’analyse indisponible' })
   }
 
-  logger.info('job dispatched', { jobId: job.id, projectId, userId: user.id })
+  logger.info('job dispatched', { jobId: job.id, projectId, userId: user.id, pages })
   setResponseStatus(event, 201)
   return { jobId: job.id }
 })

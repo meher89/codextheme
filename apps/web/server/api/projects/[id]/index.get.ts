@@ -21,13 +21,20 @@ export default defineEventHandler(async (event) => {
     orderBy: desc(jobs.createdAt),
     columns: { id: true, ir: true, finishedAt: true },
   })
-  const imageKey = project.imageKey
+  // Mode composants : l'image assemblée par le worker n'existe qu'après la détection.
+  const imageKey =
+    project.mode === 'components'
+      ? detection
+        ? compositeKeyOf(user.id, project.id)
+        : null
+      : project.imageKey
   const imageUrl =
     imageKey && isKeyOwnedBy(imageKey, user.id) ? await createDownloadUrl(imageKey) : null
 
   return {
     id: project.id,
     name: project.name,
+    mode: project.mode,
     retentionConsent: project.retentionConsent,
     createdAt: project.createdAt,
     jobs: projectJobs,

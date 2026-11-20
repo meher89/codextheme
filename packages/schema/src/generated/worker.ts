@@ -14,6 +14,14 @@ export const jobRequestSchema = z
       .max(512)
       .describe("Clé S3 de l'image source (préfixée par l'identifiant utilisateur)."),
     callbackUrl: z.string().url().describe("URL du callback interne de l'application web."),
+    manifestKey: z
+      .string()
+      .min(1)
+      .max(512)
+      .describe(
+        'Mode composants : clé S3 de la liste ordonnée des images (une par composant). Le worker les assemble en une seule page.',
+      )
+      .optional(),
     irKey: z
       .string()
       .min(1)
@@ -112,6 +120,14 @@ export const workerMessagesSchema = z
           .max(512)
           .describe("Clé S3 de l'image source (préfixée par l'identifiant utilisateur)."),
         callbackUrl: z.string().url().describe("URL du callback interne de l'application web."),
+        manifestKey: z
+          .string()
+          .min(1)
+          .max(512)
+          .describe(
+            'Mode composants : clé S3 de la liste ordonnée des images (une par composant). Le worker les assemble en une seule page.',
+          )
+          .optional(),
         irKey: z
           .string()
           .min(1)

@@ -34,6 +34,16 @@ export function projectImageKey(
   return `users/${userId}/projects/${projectId}/source.${IMAGE_EXTENSIONS[contentType]}`
 }
 
+// Mode composants : une image par composant, numérotée dans l'ordre de la page.
+export function componentImageKey(
+  userId: string,
+  projectId: string,
+  position: number,
+  contentType: ImageContentType,
+): string {
+  return `users/${userId}/projects/${projectId}/images/${position}.${IMAGE_EXTENSIONS[contentType]}`
+}
+
 export function isKeyOwnedBy(key: string, userId: string): boolean {
   return key.startsWith(`users/${userId}/`)
 }

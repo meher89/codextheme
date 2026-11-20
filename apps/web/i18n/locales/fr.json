@@ -42,12 +42,36 @@
   },
   "newProject": {
     "title": "Nouveau projet",
-    "description": "Importez l'image de l'interface à transformer en code.",
+    "description": "Importez une page entière, ou une image par composant : le code est généré automatiquement.",
     "nameLabel": "Nom du projet",
     "submit": "Importer et lancer l'analyse",
     "consent": {
       "label": "J'accepte que l'image et mes corrections soient conservées 12 mois pour améliorer la détection.",
       "help": "Facultatif. Sans votre accord, l'image est supprimée après 30 jours. Vous pouvez changer d'avis à tout moment."
+    },
+    "pages": "Ce projet consommera {count} page de votre quota mensuel. | Ce projet consommera {count} pages de votre quota mensuel.",
+    "mode": {
+      "label": "Que voulez-vous importer ?",
+      "page": "Une page entière",
+      "pageHelp": "Une capture complète : l'IA repère elle-même les sections.",
+      "components": "Des composants séparés",
+      "componentsHelp": "Une image par composant (en-tête, panier, carrousel…). 1 image = 1 page de quota."
+    },
+    "components": {
+      "rowTitle": "Composant {number}",
+      "kindLabel": "Type de composant",
+      "nameLabel": "Nom du fichier",
+      "namePlaceholder": "ex. temoignages",
+      "nameHelp": "Fichier généré : {file}",
+      "add": "+ Ajouter un composant",
+      "remove": "Retirer",
+      "count": "{count} / {max} composants",
+      "errors": {
+        "missingFile": "Choisissez une image pour ce composant.",
+        "missingName": "Donnez un nom à ce composant.",
+        "invalidName": "Nom invalide : lettres minuscules, chiffres et tirets (ex. bloc-avis).",
+        "duplicateName": "Deux composants ont ce nom : changez-en un."
+      }
     }
   },
   "upload": {
@@ -140,5 +164,21 @@
       "auth": "Connexion / inscription",
       "custom": "Section personnalisée"
     }
+  },
+  "componentKinds": {
+    "header": "En-tête (header)",
+    "footer": "Pied de page (footer)",
+    "hero": "Bannière principale (hero)",
+    "cart": "Panier",
+    "product-card": "Carte produit",
+    "product-details": "Fiche produit",
+    "product-list": "Liste de produits",
+    "carousel": "Carrousel d'images",
+    "user-profile": "Profil utilisateur",
+    "address-form": "Formulaire d'adresse",
+    "login": "Connexion / inscription",
+    "breadcrumb": "Fil d'Ariane",
+    "modal": "Fenêtre modale",
+    "other": "Autre (nom libre)"
   }
 }

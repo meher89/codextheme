@@ -1,5 +1,7 @@
 <script setup lang="ts">
 // Zone de dépôt : glisser-déposer ou sélection de fichier, avec aperçu et vérifications immédiates.
+// `compact` : version réduite, pour les lignes du mode « composants séparés ».
+const props = defineProps<{ compact?: boolean }>()
 const emit = defineEmits<{
   selected: [file: File]
   invalid: [code: UploadErrorCode]
@@ -51,8 +53,11 @@ onBeforeUnmount(() => {
   <div class="space-y-3">
     <button
       type="button"
-      class="flex min-h-48 w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-      :class="dragging ? 'border-primary bg-muted' : 'border-border hover:bg-muted/50'"
+      class="flex w-full flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      :class="[
+        props.compact ? 'min-h-28' : 'min-h-48',
+        dragging ? 'border-primary bg-muted' : 'border-border hover:bg-muted/50',
+      ]"
       :aria-label="t('upload.dropLabel')"
       @click="input?.click()"
       @dragover.prevent="dragging = true"
@@ -63,7 +68,8 @@ onBeforeUnmount(() => {
         v-if="previewUrl"
         :src="previewUrl"
         :alt="t('upload.previewAlt')"
-        class="max-h-64 rounded object-contain"
+        class="rounded object-contain"
+        :class="props.compact ? 'max-h-24' : 'max-h-64'"
       />
       <template v-else>
         <span class="font-medium">{{ t('upload.dropTitle') }}</span>
