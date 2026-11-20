@@ -76,8 +76,13 @@ const DOWNLOAD_URL_TTL_SECONDS = 5 * 60
 
 // URL de lecture signée et temporaire : le navigateur affiche l'image sans que le stockage soit
 // public. À n'appeler qu'après avoir vérifié que la ressource appartient à l'utilisateur.
-export async function createDownloadUrl(key: string): Promise<string> {
-  const command = new GetObjectCommand({ Bucket: useServerEnv().S3_BUCKET, Key: key })
+export async function createDownloadUrl(key: string, filename?: string): Promise<string> {
+  const command = new GetObjectCommand({
+    Bucket: useServerEnv().S3_BUCKET,
+    Key: key,
+    // Nom proposé par le navigateur au téléchargement (ex. « boutique.zip »).
+    ResponseContentDisposition: filename ? `attachment; filename="${filename}"` : undefined,
+  })
   return getSignedUrl(useS3(), command, { expiresIn: DOWNLOAD_URL_TTL_SECONDS })
 }
 
@@ -90,6 +95,17 @@ export async function readTextObject(key: string, maxBytes: number): Promise<str
     throw new Error(`Objet S3 trop lourd ou vide : ${key}`)
   }
   return result.Body.transformToString('utf-8')
+}
+
+export async function writeTextObject(key: string, body: string, contentType: string) {
+  await useS3().send(
+    new PutObjectCommand({
+      Bucket: useServerEnv().S3_BUCKET,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+    }),
+  )
 }
 
 export async function deleteObject(key: string): Promise<void> {

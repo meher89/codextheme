@@ -71,11 +71,14 @@
   },
   "project": {
     "title": "Projet",
-    "description": "Suivi de l'analyse et de la génération.",
+    "description": "L'image est analysée, puis le code de chaque section est généré automatiquement.",
     "noJobTitle": "Import incomplet",
     "noJob": "L'image n'a pas encore été envoyée ou l'analyse n'a pas démarré.",
     "resultTitle": "Sections détectées",
-    "resultDescription": "Survolez une section pour la repérer sur l'image. La correction des zones arrivera avec l'éditeur."
+    "resultDescription": "Survolez une section pour la repérer sur l'image.",
+    "downloadTitle": "Votre code est prêt",
+    "downloadDescription": "ZIP complet : index.html, un fichier par composant, tokens.css, images et README.",
+    "download": "Télécharger le ZIP"
   },
   "jobs": {
     "type": {
@@ -93,7 +96,8 @@
       "download": "récupération de l'image",
       "validate": "vérification de l'image",
       "analyze": "analyse",
-      "save": "enregistrement du résultat"
+      "save": "enregistrement du résultat",
+      "generate": "génération des composants"
     },
     "progressLabel": "Progression du traitement",
     "failedTitle": "Le traitement a échoué",

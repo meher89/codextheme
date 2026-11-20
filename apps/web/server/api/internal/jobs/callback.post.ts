@@ -36,5 +36,11 @@ export default defineEventHandler(async (event) => {
 
   const outcome = await applyJobCallback(job, callback, check.nonce)
   logger.info('callback received', { jobId: job.id, eventKey: callback.eventKey, outcome })
+
+  // Parcours automatique : la fin d'une détection réussie déclenche la génération du code.
+  if (outcome === 'applied' && callback.event === 'succeeded' && job.type === 'detection') {
+    const updated = await useDb().query.jobs.findFirst({ where: eq(jobs.id, job.id) })
+    if (updated) await launchGeneration(updated)
+  }
   return { outcome }
 })

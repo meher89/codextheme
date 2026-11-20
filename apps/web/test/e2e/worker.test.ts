@@ -73,6 +73,37 @@ describe('analyse par le worker', () => {
     expect(image.headers.get('content-type')).toBe('image/png')
   })
 
+  it('enchaîne automatiquement la génération et livre un ZIP complet', async () => {
+    let generation: { type: string; status: string } | undefined
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const project = (await (await api(user, `/api/projects/${projectId}`)).json()) as {
+        jobs: { type: string; status: string }[]
+      }
+      generation = project.jobs.find((job) => job.type === 'generation')
+      if (generation?.status === 'succeeded' || generation?.status === 'failed') break
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+    expect(generation?.status).toBe('succeeded')
+
+    const redirect = await api(user, `/api/projects/${projectId}/export`, { redirect: 'manual' })
+    expect(redirect.status).toBe(302)
+    const location = redirect.headers.get('location') ?? ''
+    expect(location).toContain('X-Amz-Signature=')
+    expect(location).toContain('response-content-disposition=')
+
+    const zip = Buffer.from(await (await fetch(location)).arrayBuffer())
+    // Les noms de fichiers d'un ZIP sont stockés en clair : on peut les chercher dans les octets.
+    for (const path of ['site/index.html', 'site/css/tokens.css', 'site/README.md']) {
+      expect(zip.includes(path)).toBe(true)
+    }
+  })
+
+  it('refuse le téléchargement à un autre utilisateur', async () => {
+    const other = await createUser()
+    const response = await api(other, `/api/projects/${projectId}/export`, { redirect: 'manual' })
+    expect(response.status).toBe(404)
+  })
+
   it('reçoit chaque étape une seule fois', async () => {
     const { rows } = await db.query(
       'SELECT event_key FROM processed_callbacks WHERE job_id = $1 ORDER BY received_at',
