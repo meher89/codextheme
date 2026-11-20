@@ -45,15 +45,18 @@ def source_key(extension: str = "png") -> str:
     return f"users/{USER_ID}/projects/{PROJECT_ID}/source.{extension}"
 
 
-def job_request(job_type: str = "detection", image_key: str | None = None) -> JobRequest:
-    return JobRequest.model_validate(
-        {
-            "jobId": str(uuid4()),
-            "jobType": job_type,
-            "imageKey": image_key or source_key(),
-            "callbackUrl": "http://web.test/api/internal/jobs/callback",
-        }
-    )
+def job_request(
+    job_type: str = "detection", image_key: str | None = None, ir_key: str | None = None
+) -> JobRequest:
+    payload = {
+        "jobId": str(uuid4()),
+        "jobType": job_type,
+        "imageKey": image_key or source_key(),
+        "callbackUrl": "http://web.test/api/internal/jobs/callback",
+    }
+    if ir_key:
+        payload["irKey"] = ir_key
+    return JobRequest.model_validate(payload)
 
 
 @pytest.fixture

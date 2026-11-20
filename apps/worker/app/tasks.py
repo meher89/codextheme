@@ -8,19 +8,19 @@ from celery.signals import setup_logging
 from app.callback import CallbackError, CallbackSender
 from app.celery_app import celery_app
 from app.config import get_settings
-from app.llm.detect import Detector
-from app.llm.factory import build_detector
+from app.llm.factory import build_detector, build_generator
 from app.log_config import configure_logging
 from app.models.worker import JobRequest
-from app.pipeline import run_job
+from app.pipeline import Engines, run_job
 from app.storage import create_storage
 
 
 @lru_cache
-def get_detector() -> Detector:
-    """Un détecteur par processus : client du fournisseur et connexion Redis réutilisés."""
+def get_engines() -> Engines:
+    """Un détecteur et un générateur par processus : clients et connexion Redis réutilisés."""
     settings = get_settings()
-    return build_detector(settings, redis.Redis.from_url(settings.redis_url))
+    client = redis.Redis.from_url(settings.redis_url)
+    return Engines(build_detector(settings, client), build_generator(settings, client))
 
 
 @setup_logging.connect
@@ -41,4 +41,4 @@ def process_job(self: Task[[dict[str, Any]], None], payload: dict[str, Any]) -> 
     settings = get_settings()
     request = JobRequest.model_validate(payload)
     sender = CallbackSender(str(request.callbackUrl), settings.internal_callback_secret)
-    run_job(request, create_storage(settings), sender.send, get_detector())
+    run_job(request, create_storage(settings), sender.send, get_engines())

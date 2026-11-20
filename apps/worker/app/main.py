@@ -99,9 +99,13 @@ async def create_job(
 def _parse_job_request(body: bytes, settings: Settings) -> JobRequest:
     try:
         job = JobRequest.model_validate_json(body)
-        project_dir(job.imageKey)
+        folder = project_dir(job.imageKey)
     except (ValidationError, InvalidKeyError) as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT) from error
+
+    # Une génération lit l'IR écrite par le web, dans le dossier du même projet que l'image.
+    if job.jobType == "generation" and not (job.irKey or "").startswith(f"{folder}/"):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     # Le worker ne rappelle que l'application web configurée (pas d'appel vers une URL arbitraire).
     if not str(job.callbackUrl).startswith(settings.web_url.rstrip("/") + "/"):

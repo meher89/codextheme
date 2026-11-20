@@ -12,11 +12,11 @@ from tests.conftest import job_request
 def test_task_runs_pipeline_with_validated_request(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[JobRequest, Any]] = []
     monkeypatch.setattr(tasks, "create_storage", lambda _settings: "storage")
-    monkeypatch.setattr(tasks, "get_detector", lambda: "detector")
+    monkeypatch.setattr(tasks, "get_engines", lambda: "engines")
     monkeypatch.setattr(
         tasks,
         "run_job",
-        lambda request, storage, _notify, _detector: calls.append((request, storage)),
+        lambda request, storage, _notify, _engines: calls.append((request, storage)),
     )
     request = job_request()
 

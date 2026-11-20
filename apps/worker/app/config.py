@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     ai_requests_per_minute: int = Field(10, alias="AI_REQUESTS_PER_MINUTE", ge=1)
     # Budget d'appels du job de détection, relances comprises (CLAUDE.md, règle 8).
     ai_detection_max_calls: int = Field(3, alias="AI_DETECTION_MAX_CALLS", ge=1)
+    # Budget du job de génération : environ 3 appels par section (1 essai + 2 relances).
+    ai_generation_max_calls: int = Field(40, alias="AI_GENERATION_MAX_CALLS", ge=1)
 
 
 @lru_cache

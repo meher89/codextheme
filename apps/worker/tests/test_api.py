@@ -104,3 +104,10 @@ def test_returns_503_and_releases_job_when_queue_is_down() -> None:
         assert failing.claimed == set()
     finally:
         app.dependency_overrides.clear()
+
+
+def test_generation_requires_an_ir_inside_the_project(queue: FakeQueue) -> None:
+    folder = "users/user_123/projects/0b6f3d4e-8f1a-4c2b-9d3e-1a2b3c4d5e6f"
+    assert _post(_payload(jobType="generation")) == 422
+    assert _post(_payload(jobType="generation", irKey="users/autre/projects/x/ir.json")) == 422
+    assert _post(_payload(jobType="generation", irKey=f"{folder}/jobs/abc/input-ir.json")) == 202

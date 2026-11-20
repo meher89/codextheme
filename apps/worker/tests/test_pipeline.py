@@ -7,15 +7,16 @@ import pytest
 from app.callback import CallbackError
 from app.llm.calls import BudgetExceededError, CallFailedError, CallRecord
 from app.llm.detect import DetectionResult, Detector
+from app.llm.generate import Generator
 from app.llm.providers.fake import FakeProvider
 from app.llm.vision import ProviderError
 from app.models.ir import IrDocument
 from app.models.worker import JobCallback
-from app.pipeline import run_job
+from app.pipeline import Engines, run_job
 from app.storage import S3Storage
 from tests.conftest import PROJECT_ID, USER_ID, image_bytes, job_request, source_key
 
-DETECTOR = Detector(FakeProvider(), max_calls=3)
+ENGINES = Engines(Detector(FakeProvider(), max_calls=3), Generator(FakeProvider(), max_calls=40))
 
 
 class Recorder:
@@ -44,7 +45,7 @@ def test_detection_writes_valid_ir_before_success_callback(storage: S3Storage) -
     request = job_request("detection")
     notify = Recorder()
 
-    run_job(request, storage, notify, DETECTOR)
+    run_job(request, storage, notify, ENGINES)
 
     assert notify.keys == [
         "progress:download",
@@ -64,22 +65,53 @@ def test_detection_writes_valid_ir_before_success_callback(storage: S3Storage) -
     assert final.promptVersion == "detect.v1" and final.usage is not None
 
 
-def test_generation_writes_zip(storage: S3Storage) -> None:
-    _put_source(storage, image_bytes(800, 600))
+def _put_ir(storage: S3Storage, data: bytes) -> str:
+    """Comme le web : l'IR à générer est écrite dans le dossier du projet."""
+    ir = Detector(FakeProvider(), max_calls=3).detect(data).ir_json
+    key = f"users/{USER_ID}/projects/{PROJECT_ID}/jobs/input/ir.json"
+    storage.write(key, ir.encode(), "application/json")
+    return key
+
+
+def test_generation_writes_a_complete_zip(storage: S3Storage) -> None:
+    data = image_bytes(800, 600)
+    _put_source(storage, data)
+    request = job_request("generation", ir_key=_put_ir(storage, data))
     notify = Recorder()
 
-    run_job(job_request("generation"), storage, notify, DETECTOR)
+    run_job(request, storage, notify, ENGINES)
 
+    assert notify.keys[:2] == ["progress:download", "progress:validate"]
+    assert [k for k in notify.keys if k.startswith("progress:component")] == [
+        f"progress:component-{i}" for i in range(1, 5)
+    ]
     final = notify.events[-1]
     assert final.event == "succeeded" and final.resultKey is not None
-    assert final.resultKey.endswith("/export.zip")
-    with zipfile.ZipFile(io.BytesIO(storage.read(final.resultKey, 1_000_000))) as archive:
-        assert archive.namelist() == ["README.txt"]
+    assert final.resultKey.endswith("/export.zip") and final.promptVersion == "generate.v2"
+    with zipfile.ZipFile(io.BytesIO(storage.read(final.resultKey, 5_000_000))) as archive:
+        names = set(archive.namelist())
+    expected = {"site/index.html", "site/README.md", "site/css/tokens.css", "site/css/main.css"}
+    assert expected <= names
+    assert {"site/components/header.html", "site/css/components/header.css"} <= names
+    assert "site/assets/images/header-1.png" in names
+
+
+def test_generation_refuses_an_ir_outside_the_project(storage: S3Storage) -> None:
+    data = image_bytes(800, 600)
+    _put_source(storage, data)
+    notify = Recorder()
+    run_job(
+        job_request("generation", ir_key="users/autre/projects/x/ir.json"), storage, notify, ENGINES
+    )
+    final = notify.events[-1]
+    assert (
+        final.event == "failed" and final.error is not None and final.error.code == "internal_error"
+    )
 
 
 def test_missing_image_fails_with_invalid_image(storage: S3Storage) -> None:
     notify = Recorder()
-    run_job(job_request(), storage, notify, DETECTOR)
+    run_job(job_request(), storage, notify, ENGINES)
     final = notify.events[-1]
     assert final.event == "failed" and final.error is not None
     assert final.error.code == "invalid_image"
@@ -88,7 +120,7 @@ def test_missing_image_fails_with_invalid_image(storage: S3Storage) -> None:
 def test_fake_image_is_rejected(storage: S3Storage) -> None:
     _put_source(storage, b"<svg onload=alert(1)>")
     notify = Recorder()
-    run_job(job_request(), storage, notify, DETECTOR)
+    run_job(job_request(), storage, notify, ENGINES)
     final = notify.events[-1]
     assert final.error is not None and final.error.code == "invalid_image"
     assert "succeeded" not in notify.keys
@@ -97,7 +129,7 @@ def test_fake_image_is_rejected(storage: S3Storage) -> None:
 def test_too_tall_image_fails_with_image_too_large(storage: S3Storage) -> None:
     _put_source(storage, image_bytes(100, 7000))
     notify = Recorder()
-    run_job(job_request(), storage, notify, DETECTOR)
+    run_job(job_request(), storage, notify, ENGINES)
     final = notify.events[-1]
     assert final.error is not None and final.error.code == "image_too_large"
 
@@ -105,14 +137,14 @@ def test_too_tall_image_fails_with_image_too_large(storage: S3Storage) -> None:
 def test_lost_progress_callback_does_not_stop_the_job(storage: S3Storage) -> None:
     _put_source(storage, image_bytes(800, 600))
     notify = Recorder(fail_on="progress:validate")
-    run_job(job_request(), storage, notify, DETECTOR)
+    run_job(job_request(), storage, notify, ENGINES)
     assert notify.keys[-1] == "succeeded"
 
 
 def test_undelivered_final_callback_is_raised_for_celery_retry(storage: S3Storage) -> None:
     _put_source(storage, image_bytes(800, 600))
     with pytest.raises(CallbackError):
-        run_job(job_request(), storage, Recorder(fail_on="succeeded"), DETECTOR)
+        run_job(job_request(), storage, Recorder(fail_on="succeeded"), ENGINES)
 
 
 class FailingDetector:
@@ -137,6 +169,6 @@ class FailingDetector:
 def test_ai_errors_become_job_error_codes(storage: S3Storage, error: Exception, code: str) -> None:
     _put_source(storage, image_bytes(800, 600))
     notify = Recorder()
-    run_job(job_request(), storage, notify, FailingDetector(error))
+    run_job(job_request(), storage, notify, Engines(FailingDetector(error), ENGINES.generator))
     final = notify.events[-1]
     assert final.event == "failed" and final.error is not None and final.error.code == code

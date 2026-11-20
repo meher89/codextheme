@@ -7,6 +7,7 @@ Claude, et le fournisseur simulé est interdit.
 
 from app.config import Settings
 from app.llm.detect import Detector
+from app.llm.generate import Generator
 from app.llm.limits import DetectionCache, RateLimiter, RedisLike
 from app.llm.providers import get_provider
 from app.llm.vision import ProviderError
@@ -26,15 +27,28 @@ def assert_provider_allowed(settings: Settings) -> None:
         )
 
 
+def _limiter(settings: Settings, redis: RedisLike, provider_name: str) -> RateLimiter | None:
+    if provider_name == "fake":
+        return None
+    return RateLimiter(redis, provider_name, settings.ai_requests_per_minute)
+
+
 def build_detector(settings: Settings, redis: RedisLike) -> Detector:
     assert_provider_allowed(settings)
     provider = get_provider(settings)
-    limiter = None
-    if provider.name != "fake":
-        limiter = RateLimiter(redis, provider.name, settings.ai_requests_per_minute)
     return Detector(
         provider,
         max_calls=settings.ai_detection_max_calls,
-        limiter=limiter,
+        limiter=_limiter(settings, redis, provider.name),
         cache=DetectionCache(redis),
+    )
+
+
+def build_generator(settings: Settings, redis: RedisLike) -> Generator:
+    assert_provider_allowed(settings)
+    provider = get_provider(settings)
+    return Generator(
+        provider,
+        max_calls=settings.ai_generation_max_calls,
+        limiter=_limiter(settings, redis, provider.name),
     )

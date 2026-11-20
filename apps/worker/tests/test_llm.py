@@ -3,7 +3,9 @@
 Aucun appel réseau : fournisseur simulé et Redis en mémoire.
 """
 
+import io
 import json
+import zipfile
 from typing import Any
 
 import pytest
@@ -11,7 +13,9 @@ import pytest
 from app.config import Settings
 from app.llm.calls import BudgetExceededError
 from app.llm.detect import Detector, to_page_box, unique_name
+from app.llm.export import build_readme, build_zip
 from app.llm.factory import assert_provider_allowed, build_detector
+from app.llm.generate import Generator
 from app.llm.limits import DetectionCache, RateLimiter
 from app.llm.providers.fake import FakeProvider
 from app.llm.schema import detection_schema, validation_errors
@@ -155,3 +159,74 @@ def test_production_accepts_a_confirmed_paid_plan_or_a_local_model() -> None:
 def test_build_detector_uses_the_configured_provider() -> None:
     detector = build_detector(_settings(AI_PROVIDER="fake"), FakeRedis())
     assert detector.provider.name == "fake"
+
+
+class PickyProvider(FakeProvider):
+    """Comme le fournisseur simulé, mais renvoie toujours un code refusé pour une section."""
+
+    def __init__(self, refused: str) -> None:
+        self.refused = refused
+
+    def complete(self, request: VisionRequest) -> VisionResult:
+        if request.task == "generate" and request.context["name"] == self.refused:
+            css = f".{self.refused} {{ color: #ff0000; }}"
+            html = f'<section class="{self.refused}"></section>'
+            return VisionResult(json.dumps({"html": html, "css": css}), Usage(), self.model)
+        return super().complete(request)
+
+
+def _ir(data: bytes) -> dict[str, Any]:
+    ir: dict[str, Any] = json.loads(Detector(FakeProvider(), max_calls=3).detect(data).ir_json)
+    return ir
+
+
+def test_generator_produces_one_component_per_section_with_progress() -> None:
+    data = image_bytes(800, 600)
+    steps: list[tuple[int, int]] = []
+    result = Generator(FakeProvider(), max_calls=40).generate(
+        _ir(data), data, lambda i, n: steps.append((i, n))
+    )
+    assert [c.name for c in result.components] == ["header", "hero", "product-list", "footer"]
+    assert steps == [(0, 4), (1, 4), (2, 4), (3, 4)]
+    assert "--color-primary" in result.tokens_css and "var(--font-body)" in result.main_css
+    assert "assets/images/header-1.png" in result.assets
+
+
+def test_a_refused_component_does_not_stop_the_others() -> None:
+    data = image_bytes(800, 600)
+    result = Generator(PickyProvider("hero"), max_calls=40).generate(
+        _ir(data), data, lambda i, n: None
+    )
+    assert result.failed == ["hero"]
+    assert [c.name for c in result.components] == ["header", "product-list", "footer"]
+    readme = build_readme(result)
+    assert "Composants non générés" in readme and "`hero`" in readme
+
+
+def test_generation_budget_marks_remaining_sections_as_failed() -> None:
+    data = image_bytes(800, 600)
+    # 1 appel pour le header, puis 3 appels refusés pour le hero : budget de 4 épuisé.
+    result = Generator(PickyProvider("hero"), max_calls=4).generate(
+        _ir(data), data, lambda i, n: None
+    )
+    assert [c.name for c in result.components] == ["header"]
+    assert result.failed == ["hero", "product-list", "footer"]
+
+
+def test_zip_follows_the_spec_structure() -> None:
+    data = image_bytes(800, 600)
+    result = Generator(FakeProvider(), max_calls=40).generate(_ir(data), data, lambda i, n: None)
+    with zipfile.ZipFile(io.BytesIO(build_zip(result))) as archive:
+        names = set(archive.namelist())
+        index = archive.read("site/index.html").decode()
+    assert {
+        "site/index.html",
+        "site/README.md",
+        "site/css/tokens.css",
+        "site/css/main.css",
+    } <= names
+    assert {
+        f"site/components/{n}.html" for n in ("header", "hero", "product-list", "footer")
+    } <= names
+    assert "bootstrap@5.3.9" in index and 'integrity="sha384-' in index
+    assert index.index("<main>") < index.index('class="hero') < index.index("</main>")
