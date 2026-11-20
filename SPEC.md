@@ -76,7 +76,9 @@ Le résultat est un **JSON validé par un schéma** (voir § 5). Un résultat in
 
 **Objectif de durée :** détection en **moins de 30 secondes** pour une page standard.
 
-### Étape 3 — Sélection et correction des composants
+### Étape 3 — Sélection et correction des composants (après le MVP)
+
+> **Décision du 20/11/2026 :** dans le MVP, le parcours est **entièrement automatique** : le client importe une image, la détection puis la génération s'enchaînent sans intervention, et il télécharge le ZIP complet. Le client voit les sections détectées (lecture seule) mais ne les corrige pas. L'éditeur ci-dessous est reporté après le MVP.
 
 L'image s'affiche dans un **éditeur visuel interactif**. L'utilisateur peut :
 - voir les zones détectées sous forme de **rectangles colorés par catégorie**, avec leur nom ;
@@ -200,12 +202,12 @@ Pas de dossier `js/` dans le MVP : seul `bootstrap.bundle.js` (CDN) est utilisé
 1. Connexion Google
 2. Import d'image (10 Mo, 6 000 px de haut) + affichage dans l'espace de travail
 3. Détection IA des sections (Job 1)
-4. Éditeur de zones (sélection, renommage, changement de catégorie, ajout, suppression, déplacement, redimensionnement, annuler / rétablir)
-5. Génération HTML + CSS + Bootstrap par composant (Job 2), avec `bootstrap.bundle.js` pour les comportements
+4. Affichage des sections détectées (lecture seule) ; la génération démarre **automatiquement** à la fin de la détection
+5. Génération HTML + CSS + Bootstrap par composant (Job 2), avec `bootstrap.bundle.js` pour les comportements, livrée en ZIP
 6. Prévisualisation sandbox + régénération d'un composant avec consigne + code en lecture seule + export ZIP
 7. Quotas par utilisateur, Turnstile, Sentry, enregistrement du coût par job
 
-**Exclu du MVP :** paiements, édition du code, JavaScript sur mesure, découpage en tuiles, Figma, thèmes PrestaShop, autres frameworks de sortie, tableau de bord admin, interface en anglais, contrôle qualité en ligne, e-mail + mot de passe, SSE.
+**Exclu du MVP :** éditeur de zones (correction par le client), paiements, édition du code, JavaScript sur mesure, découpage en tuiles, Figma, thèmes PrestaShop, autres frameworks de sortie, tableau de bord admin, interface en anglais, contrôle qualité en ligne, e-mail + mot de passe, SSE.
 
 ### Phase 0 — Prototype (dossier `spike/`)
 

@@ -11,7 +11,7 @@ Un SaaS qui analyse une image d'interface (capture d'écran, maquette), détecte
 
 ## Stack (ne pas changer sans demander)
 - **Application web :** Nuxt 4 + Vue 3 + TypeScript strict + Tailwind + shadcn-vue + Pinia + Zod
-- **Éditeur de zones :** Konva.js (vue-konva) · **Affichage du code :** Monaco Editor (lecture seule dans le MVP)
+- **Affichage des zones :** Konva.js (vue-konva), lecture seule dans le MVP (parcours automatique, éditeur après le MVP) · **Affichage du code :** Monaco Editor (lecture seule dans le MVP)
 - **Base de données :** PostgreSQL + Drizzle ORM (gérée uniquement par l'app Nuxt)
 - **Auth :** Better Auth, Google OAuth uniquement dans le MVP (page d'inscription avec acceptation des CGU, puis Google) · **Paiements (après le MVP) :** Stripe
 - **Anti-abus et suivi :** Cloudflare Turnstile, Sentry, logs structurés

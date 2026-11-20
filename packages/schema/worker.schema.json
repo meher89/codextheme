@@ -33,6 +33,12 @@
           "description": "URL du callback interne de l'application web.",
           "type": "string",
           "format": "uri"
+        },
+        "irKey": {
+          "description": "Clé S3 de l'IR à générer (préfixée par l'identifiant utilisateur). Obligatoire pour un job de génération ; vérifié par le worker.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
         }
       }
     },

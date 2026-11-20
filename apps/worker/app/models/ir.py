@@ -170,8 +170,7 @@ class IrDocument(BaseModel):
         extra="forbid",
     )
     irVersion: Literal["0.1.0"] = Field(
-        ...,
-        description="Version du format. Tout changement de schéma impose une migration.",
+        ..., description="Version du format. Tout changement de schéma impose une migration."
     )
     image: ImageInfo
     designTokens: DesignTokens

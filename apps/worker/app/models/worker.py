@@ -19,8 +19,12 @@ class JobRequest(BaseModel):
         max_length=512,
         min_length=1,
     )
-    callbackUrl: AnyUrl = Field(
-        ..., description="URL du callback interne de l'application web."
+    callbackUrl: AnyUrl = Field(..., description="URL du callback interne de l'application web.")
+    irKey: str | None = Field(
+        None,
+        description="Clé S3 de l'IR à générer (préfixée par l'identifiant utilisateur). Obligatoire pour un job de génération ; vérifié par le worker.",
+        max_length=512,
+        min_length=1,
     )
 
 
@@ -38,11 +42,7 @@ class JobError(BaseModel):
         extra="forbid",
     )
     code: Literal[
-        "invalid_image",
-        "image_too_large",
-        "budget_exceeded",
-        "ai_invalid_output",
-        "internal_error",
+        "invalid_image", "image_too_large", "budget_exceeded", "ai_invalid_output", "internal_error"
     ]
     message: str = Field(..., max_length=1000)
 

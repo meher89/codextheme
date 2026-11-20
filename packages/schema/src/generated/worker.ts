@@ -14,6 +14,14 @@ export const jobRequestSchema = z
       .max(512)
       .describe("Clé S3 de l'image source (préfixée par l'identifiant utilisateur)."),
     callbackUrl: z.string().url().describe("URL du callback interne de l'application web."),
+    irKey: z
+      .string()
+      .min(1)
+      .max(512)
+      .describe(
+        "Clé S3 de l'IR à générer (préfixée par l'identifiant utilisateur). Obligatoire pour un job de génération ; vérifié par le worker.",
+      )
+      .optional(),
   })
   .strict()
   .describe('Web → worker (POST /jobs) : demande de traitement.')
@@ -104,6 +112,14 @@ export const workerMessagesSchema = z
           .max(512)
           .describe("Clé S3 de l'image source (préfixée par l'identifiant utilisateur)."),
         callbackUrl: z.string().url().describe("URL du callback interne de l'application web."),
+        irKey: z
+          .string()
+          .min(1)
+          .max(512)
+          .describe(
+            "Clé S3 de l'IR à générer (préfixée par l'identifiant utilisateur). Obligatoire pour un job de génération ; vérifié par le worker.",
+          )
+          .optional(),
       })
       .strict()
       .describe('Web → worker (POST /jobs) : demande de traitement.')

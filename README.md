@@ -37,7 +37,7 @@ L'IA détecte automatiquement les sections de l'image (header, footer, hero, pro
 | 1 | Fondations : monorepo, Docker, connexion Google, upload présigné, file d'attente, Sentry. *L'analyse est encore simulée : le job se termine sans résultat visible.* | ✅ |
 | 1b | Page d'inscription (acceptation des CGU) + Google | ⏳ |
 | 2 | Job 1 : détection IA des sections → JSON validé, ajustement OpenCV | ⏳ |
-| 3 | Éditeur visuel des zones (sélection, renommage, changement de catégorie, ajout, suppression, déplacement, redimensionnement, annuler / rétablir) | ⏳ |
+| 3 | Parcours automatique : détection puis génération enchaînées, ZIP téléchargeable (l'éditeur de zones est reporté après le MVP) | 🚧 |
 | 4 | Job 2 : tokens de page, génération HTML + Bootstrap par composant, vérifications automatiques | ⏳ |
 | 5 | Prévisualisation sandbox (responsive, côte à côte), code en lecture seule, régénération avec consigne, export ZIP | ⏳ |
 | 6 | Bêta utilisateurs (CGU, politique de confidentialité, DPA et hébergement décidés avant) | ⏳ |
@@ -257,7 +257,13 @@ Le coût en tokens et la version du prompt sont renvoyés au web avec le résult
 
 En production (`APP_ENV=production`), le worker refuse `fake`, et refuse `gemini` ou `claude` sans `AI_PAID_PLAN=true` (SPEC.md § 7).
 
-**Génération (job 2) : encore simulée.** Elle produit un ZIP minimal (étape C de la feuille de route).
+**Génération (job 2) : automatique.** Dès qu'une détection réussit, le web écrit l'IR sur S3 et lance la génération. Le worker fait :
+- un appel par section (prompt `generate.v2`), avec vérification du code et 2 relances au plus ;
+- le recadrage des images depuis la capture ;
+- le budget `AI_GENERATION_MAX_CALLS` ;
+- le formatage Prettier.
+
+Il livre ensuite le ZIP de SPEC § 2, étape 6. Un composant refusé est listé dans le `README.md` du ZIP, sans bloquer les autres. Le client télécharge le ZIP depuis la page projet (`/api/projects/:id/export`, URL signée de 5 minutes).
 
 ### Variables d'environnement
 
