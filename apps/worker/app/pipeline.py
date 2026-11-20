@@ -1,6 +1,8 @@
 """Déroulé d'un job : télécharger, contrôler, traiter, enregistrer sur S3, puis prévenir le web.
 
-- Détection : le modèle de vision découpe la capture en sections → ir.json (app/llm/detect.py).
+- Détection, mode page : le modèle découpe la capture en sections → ir.json (app/llm/detect.py).
+- Détection, mode composants : les images sont assemblées (composite.png), puis chaque composant
+  est analysé → ir.json (app/llm/compose.py, app/llm/analyze.py).
 - Génération : un appel par section → ZIP complet (app/llm/generate.py, app/llm/export.py).
 """
 
@@ -14,15 +16,16 @@ from botocore.exceptions import ClientError
 from pydantic import ValidationError
 
 from app.image_check import ImageRejectedError, check_image
-from app.keys import InvalidKeyError, project_dir, result_key
+from app.keys import InvalidKeyError, composite_key, is_composite, project_dir, result_key
 from app.llm.calls import BudgetExceededError, CallFailedError
+from app.llm.compose import MAX_COMPOSITE_HEIGHT, Composite, CompositeTooLargeError, compose
 from app.llm.detect import DetectionResult
 from app.llm.export import build_zip
 from app.llm.generate import PROMPT_VERSION as GENERATE_PROMPT_VERSION
 from app.llm.generate import GenerationResult, Progress
 from app.llm.vision import ProviderError
 from app.models.ir import IrDocument
-from app.models.worker import JobCallback, JobError, JobRequest, JobUsage
+from app.models.worker import ComponentManifest, JobCallback, JobError, JobRequest, JobUsage
 from app.storage import MAX_DOWNLOAD_BYTES, ObjectTooLargeError, Storage
 
 logger = logging.getLogger("pipeline")
@@ -43,6 +46,10 @@ class DetectorLike(Protocol):
     def detect(self, data: bytes) -> DetectionResult: ...
 
 
+class AnalyzerLike(Protocol):
+    def analyze(self, composite: Composite, kinds: list[str]) -> DetectionResult: ...
+
+
 class GeneratorLike(Protocol):
     def generate(
         self, ir: dict[str, Any], image_data: bytes, progress: Progress
@@ -53,6 +60,7 @@ class GeneratorLike(Protocol):
 class Engines:
     detector: DetectorLike
     generator: GeneratorLike
+    analyzer: AnalyzerLike
 
 
 @dataclass(frozen=True)
@@ -87,10 +95,14 @@ def _process(request: JobRequest, storage: Storage, notify: Notify, engines: Eng
     def step(name: Step) -> None:
         _send_progress(request, notify, f"progress:{name}", name, STEP_PROGRESS[name])
 
+    if request.jobType == "detection" and request.manifestKey:
+        return _detect_components(request, storage, engines, step)
+
     step("download")
     data = _download(request.imageKey, storage)
     step("validate")
-    _validate(data)
+    # L'image assemblée du mode composants peut être plus haute qu'une capture.
+    _validate(data, MAX_COMPOSITE_HEIGHT if is_composite(request.imageKey) else None)
 
     if request.jobType == "detection":
         step("analyze")
@@ -115,6 +127,52 @@ def _process(request: JobRequest, storage: Storage, notify: Notify, engines: Eng
     return JobOutput(key, usage, GENERATE_PROMPT_VERSION)
 
 
+def _detect_components(
+    request: JobRequest, storage: Storage, engines: Engines, step: Callable[[Step], None]
+) -> JobOutput:
+    step("download")
+    manifest = _load_manifest(request, storage)
+    images = [_download(component.imageKey, storage) for component in manifest.components]
+    step("validate")
+    for data in images:
+        _validate(data)
+    try:
+        composite = compose(
+            [
+                (c.name, c.category, data)
+                for c, data in zip(manifest.components, images, strict=True)
+            ]
+        )
+    except CompositeTooLargeError as error:
+        raise JobFailedError("image_too_large", str(error)) from error
+    # Écrite avant le callback (règle 4) : la génération et la page projet s'en servent.
+    storage.write(composite_key(request.imageKey), composite.png(), "image/png")
+
+    step("analyze")
+    kinds = [component.kind for component in manifest.components]
+    detection = _run_ai(lambda: engines.analyzer.analyze(composite, kinds))
+    step("save")
+    key = _save(request, storage, "ir.json", detection.ir_json.encode(), "application/json")
+    usage = _usage(detection.input_tokens, detection.output_tokens, detection.cost_usd)
+    return JobOutput(key, usage, detection.prompt_version)
+
+
+def _load_manifest(request: JobRequest, storage: Storage) -> ComponentManifest:
+    """Liste des images écrite par le web ; toutes doivent être dans le dossier du projet."""
+    folder = f"{project_dir(request.imageKey)}/"
+    if not (request.manifestKey or "").startswith(folder):
+        raise JobFailedError("internal_error", "Manifeste hors du dossier du projet")
+    try:
+        manifest = ComponentManifest.model_validate_json(
+            storage.read(request.manifestKey or "", MAX_IR_BYTES)
+        )
+    except (ValueError, ValidationError, ObjectTooLargeError, ClientError) as error:
+        raise JobFailedError("internal_error", "Manifeste illisible ou invalide") from error
+    if any(not c.imageKey.startswith(folder) for c in manifest.components):
+        raise JobFailedError("internal_error", "Image hors du dossier du projet")
+    return manifest
+
+
 def _download(image_key: str, storage: Storage) -> bytes:
     try:
         return storage.read(image_key, MAX_DOWNLOAD_BYTES)
@@ -126,9 +184,12 @@ def _download(image_key: str, storage: Storage) -> bytes:
         raise
 
 
-def _validate(data: bytes) -> None:
+def _validate(data: bytes, max_normalized_height: int | None = None) -> None:
     try:
-        check_image(data)
+        if max_normalized_height is None:
+            check_image(data)
+        else:
+            check_image(data, max_normalized_height)
     except ImageRejectedError as error:
         code: ErrorCode = "image_too_large" if error.code == "image_too_large" else "invalid_image"
         raise JobFailedError(code, str(error)) from error

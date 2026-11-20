@@ -79,6 +79,22 @@ def detection_schema() -> dict[str, Any]:
     }
 
 
+@lru_cache
+def analysis_schema() -> dict[str, Any]:
+    """Mode composants : les éléments d'un composant isolé et ses design tokens."""
+    full = IrDocument.model_json_schema()
+    defs = full["$defs"]
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["children", "designTokens"],
+        "properties": {
+            "children": {"type": "array", "items": _resolve(defs["Element"], defs)},
+            "designTokens": _resolve(defs["DesignTokens"], defs),
+        },
+    }
+
+
 def validation_errors(document: Any) -> list[str]:
     """Messages lisibles (chemin + raison), renvoyés au modèle en cas de relance."""
     try:

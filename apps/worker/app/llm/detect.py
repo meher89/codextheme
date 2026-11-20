@@ -14,13 +14,14 @@ from PIL import Image
 from app.llm.calls import CallBudget, CallRecord, call_validated
 from app.llm.images import Box, clamp, model_scale, normalize, to_model_input
 from app.llm.limits import DetectionCache, RateLimiter
+from app.llm.palette import dominant_colors, snap_colors
 from app.llm.prompts import load_prompt
 from app.llm.schema import detection_schema, validation_errors
 from app.llm.snap import edge_maps, snap_box
 from app.llm.vision import CoordinateSpace, VisionProvider, VisionRequest
 from app.models.ir import IrDocument
 
-PROMPT_VERSION = "detect.v1"
+PROMPT_VERSION = "detect.v2"
 
 _COORDINATES = {
     "pixels": "Donne chaque `bbox` en pixels de cette image : `x`, `y` = coin haut gauche, "
@@ -227,6 +228,8 @@ class Detector:
             before_call=before_call,
         )
         snap_sections(ir, image)
+        # Couleurs exactes : celles réellement présentes dans les pixels (CLAUDE.md).
+        ir["designTokens"] = snap_colors(ir["designTokens"], dominant_colors(image))
         # Validation finale après recalage, puis sérialisation sans champs vides (format Zod/web).
         document = IrDocument.model_validate(ir)
         return document.model_dump(mode="json", exclude_none=True), record

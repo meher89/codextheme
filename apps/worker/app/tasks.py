@@ -8,7 +8,7 @@ from celery.signals import setup_logging
 from app.callback import CallbackError, CallbackSender
 from app.celery_app import celery_app
 from app.config import get_settings
-from app.llm.factory import build_detector, build_generator
+from app.llm.factory import build_analyzer, build_detector, build_generator
 from app.log_config import configure_logging
 from app.models.worker import JobRequest
 from app.pipeline import Engines, run_job
@@ -20,7 +20,11 @@ def get_engines() -> Engines:
     """Un détecteur et un générateur par processus : clients et connexion Redis réutilisés."""
     settings = get_settings()
     client = redis.Redis.from_url(settings.redis_url)
-    return Engines(build_detector(settings, client), build_generator(settings, client))
+    return Engines(
+        build_detector(settings, client),
+        build_generator(settings, client),
+        build_analyzer(settings, client),
+    )
 
 
 @setup_logging.connect

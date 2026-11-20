@@ -6,13 +6,50 @@
   "additionalProperties": false,
   "properties": {
     "jobRequest": { "$ref": "#/$defs/JobRequest" },
-    "jobCallback": { "$ref": "#/$defs/JobCallback" }
+    "jobCallback": { "$ref": "#/$defs/JobCallback" },
+    "componentManifest": { "$ref": "#/$defs/ComponentManifest" }
   },
   "$defs": {
     "JobType": {
       "title": "JobType",
       "type": "string",
       "enum": ["detection", "generation"]
+    },
+    "ComponentManifest": {
+      "title": "ComponentManifest",
+      "description": "Mode composants : liste ordonnée des images (une par composant), écrite par le web sur S3 (manifestKey).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["components"],
+      "properties": {
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["position", "kind", "name", "category", "imageKey"],
+            "properties": {
+              "position": { "type": "integer", "minimum": 0 },
+              "kind": { "type": "string", "minLength": 1, "maxLength": 32 },
+              "name": {
+                "description": "Nom du fichier généré (components/<name>.html), en kebab-case.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+                "maxLength": 64
+              },
+              "category": {
+                "description": "Catégorie de section de l'IR (voir ir.schema.json, SectionCategory).",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "imageKey": { "type": "string", "minLength": 1, "maxLength": 512 }
+            }
+          }
+        }
+      }
     },
     "JobRequest": {
       "title": "JobRequest",

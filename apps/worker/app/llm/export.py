@@ -15,6 +15,8 @@ import zipfile
 
 from app.llm.formatting import format_code
 from app.llm.generate import Component, GenerationResult
+from app.llm.icons import CSS_SRI as ICONS_CSS_SRI
+from app.llm.icons import CSS_URL as ICONS_CSS_URL
 
 ROOT = "site"
 BOOTSTRAP_VERSION = "5.3.9"
@@ -45,6 +47,8 @@ def build_index(components: list[Component]) -> str:
     <title>Page générée</title>
     <link rel="stylesheet" href="{CDN}/css/bootstrap.min.css"
       integrity="{BOOTSTRAP_CSS_SRI}" crossorigin="anonymous">
+    <link rel="stylesheet" href="{ICONS_CSS_URL}"
+      integrity="{ICONS_CSS_SRI}" crossorigin="anonymous">
     <link rel="stylesheet" href="css/tokens.css">
     <link rel="stylesheet" href="css/main.css">
 {links}
@@ -68,6 +72,7 @@ def build_readme(result: GenerationResult) -> str:
         "- Couleurs, polices et espacements : variables dans `css/tokens.css`.",
         "- Un fichier par composant : `components/<nom>.html` et `css/components/<nom>.css`.",
         "- Images recadrées depuis votre capture : `assets/images/`.",
+        '- Icônes : Bootstrap Icons (CDN jsDelivr), par exemple `<i class="bi bi-cart"></i>`.',
         "- Aucun JavaScript sur mesure : seul `bootstrap.bundle.min.js` est utilisé.",
         "",
         "## Composants",

@@ -4,6 +4,37 @@ import { z } from 'zod'
 export const jobTypeSchema = z.enum(['detection', 'generation'])
 export type JobType = z.infer<typeof jobTypeSchema>
 
+export const componentManifestSchema = z
+  .object({
+    components: z
+      .array(
+        z
+          .object({
+            position: z.number().int().gte(0),
+            kind: z.string().min(1).max(32),
+            name: z
+              .string()
+              .regex(new RegExp('^[a-z][a-z0-9]*(-[a-z0-9]+)*$'))
+              .max(64)
+              .describe('Nom du fichier généré (components/<name>.html), en kebab-case.'),
+            category: z
+              .string()
+              .min(1)
+              .max(32)
+              .describe("Catégorie de section de l'IR (voir ir.schema.json, SectionCategory)."),
+            imageKey: z.string().min(1).max(512),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(12),
+  })
+  .strict()
+  .describe(
+    'Mode composants : liste ordonnée des images (une par composant), écrite par le web sur S3 (manifestKey).',
+  )
+export type ComponentManifest = z.infer<typeof componentManifestSchema>
+
 export const jobRequestSchema = z
   .object({
     jobId: z.string().uuid(),
@@ -184,6 +215,36 @@ export const workerMessagesSchema = z
       })
       .strict()
       .describe("Worker → web (callback interne). Le résultat est écrit sur S3 AVANT l'envoi.")
+      .optional(),
+    componentManifest: z
+      .object({
+        components: z
+          .array(
+            z
+              .object({
+                position: z.number().int().gte(0),
+                kind: z.string().min(1).max(32),
+                name: z
+                  .string()
+                  .regex(new RegExp('^[a-z][a-z0-9]*(-[a-z0-9]+)*$'))
+                  .max(64)
+                  .describe('Nom du fichier généré (components/<name>.html), en kebab-case.'),
+                category: z
+                  .string()
+                  .min(1)
+                  .max(32)
+                  .describe("Catégorie de section de l'IR (voir ir.schema.json, SectionCategory)."),
+                imageKey: z.string().min(1).max(512),
+              })
+              .strict(),
+          )
+          .min(1)
+          .max(12),
+      })
+      .strict()
+      .describe(
+        'Mode composants : liste ordonnée des images (une par composant), écrite par le web sur S3 (manifestKey).',
+      )
       .optional(),
   })
   .strict()

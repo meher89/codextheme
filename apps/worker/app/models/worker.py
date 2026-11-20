@@ -7,6 +7,34 @@ from pydantic import AnyUrl, BaseModel, ConfigDict, Field
 from uuid import UUID
 
 
+class Component(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    position: int = Field(..., ge=0)
+    kind: str = Field(..., max_length=32, min_length=1)
+    name: str = Field(
+        ...,
+        description="Nom du fichier généré (components/<name>.html), en kebab-case.",
+        max_length=64,
+        pattern="^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+    )
+    category: str = Field(
+        ...,
+        description="Catégorie de section de l'IR (voir ir.schema.json, SectionCategory).",
+        max_length=32,
+        min_length=1,
+    )
+    imageKey: str = Field(..., max_length=512, min_length=1)
+
+
+class ComponentManifest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    components: list[Component] = Field(..., max_length=12, min_length=1)
+
+
 class JobRequest(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
@@ -83,3 +111,4 @@ class WorkerMessages(BaseModel):
     )
     jobRequest: JobRequest | None = None
     jobCallback: JobCallback | None = None
+    componentManifest: ComponentManifest | None = None

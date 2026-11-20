@@ -257,6 +257,10 @@ Le coût en tokens et la version du prompt sont renvoyés au web avec le résult
 
 En production (`APP_ENV=production`), le worker refuse `fake`, et refuse `gemini` ou `claude` sans `AI_PAID_PLAN=true` (SPEC.md § 7).
 
+**Mode composants séparés.** Le web écrit la liste des images (`manifest.json`). Le worker les assemble les unes sous les autres (`composite.png`), puis analyse chaque composant (prompt `analyze.v1` : éléments et icônes). Les sections sont celles choisies par le client : il n'y a pas de découpage par l'IA.
+
+**Couleurs et icônes.** Dans les deux modes, les couleurs de l'IA sont remplacées par les couleurs réellement présentes dans les pixels (OpenCV, `app/llm/palette.py`). Les icônes deviennent des **Bootstrap Icons**, vérifiées contre la liste officielle (`app/llm/data/bootstrap-icons.json`).
+
 **Génération (job 2) : automatique.** Dès qu'une détection réussit, le web écrit l'IR sur S3 et lance la génération. Le worker fait :
 - un appel par section (prompt `generate.v2`), avec vérification du code et 2 relances au plus ;
 - le recadrage des images depuis la capture ;

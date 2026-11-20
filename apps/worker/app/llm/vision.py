@@ -7,7 +7,7 @@ se fait dans le .env (AI_PROVIDER), sans toucher au code.
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
-Task = Literal["detect", "generate"]
+Task = Literal["detect", "analyze", "generate"]
 # Format des coordonnées que le modèle sait le mieux produire.
 CoordinateSpace = Literal["pixels", "per_mille"]
 

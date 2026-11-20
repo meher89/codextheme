@@ -27,8 +27,9 @@ from app.llm.limits import RateLimiter
 from app.llm.prompts import load_prompt
 from app.llm.vision import VisionProvider, VisionRequest
 
-PROMPT_VERSION = "generate.v2"
-IMAGE_ELEMENT_TYPES = {"logo", "image", "icon"}
+PROMPT_VERSION = "generate.v3"
+# Les icônes ne sont pas recadrées : elles deviennent des Bootstrap Icons (prompt generate.v3).
+IMAGE_ELEMENT_TYPES = {"logo", "image"}
 MIN_ASSET_SIZE = 8
 
 COMPONENT_SCHEMA: dict[str, Any] = {

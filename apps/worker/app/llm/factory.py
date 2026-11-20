@@ -6,6 +6,7 @@ Claude, et le fournisseur simulé est interdit.
 """
 
 from app.config import Settings
+from app.llm.analyze import ComponentAnalyzer
 from app.llm.detect import Detector
 from app.llm.generate import Generator
 from app.llm.limits import DetectionCache, RateLimiter, RedisLike
@@ -51,4 +52,15 @@ def build_generator(settings: Settings, redis: RedisLike) -> Generator:
         provider,
         max_calls=settings.ai_generation_max_calls,
         limiter=_limiter(settings, redis, provider.name),
+    )
+
+
+def build_analyzer(settings: Settings, redis: RedisLike) -> ComponentAnalyzer:
+    assert_provider_allowed(settings)
+    provider = get_provider(settings)
+    return ComponentAnalyzer(
+        provider,
+        max_calls_per_component=settings.ai_detection_max_calls,
+        limiter=_limiter(settings, redis, provider.name),
+        cache=DetectionCache(redis),
     )

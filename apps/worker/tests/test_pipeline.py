@@ -5,6 +5,7 @@ import zipfile
 import pytest
 
 from app.callback import CallbackError
+from app.llm.analyze import ComponentAnalyzer
 from app.llm.calls import BudgetExceededError, CallFailedError, CallRecord
 from app.llm.detect import DetectionResult, Detector
 from app.llm.generate import Generator
@@ -16,7 +17,11 @@ from app.pipeline import Engines, run_job
 from app.storage import S3Storage
 from tests.conftest import PROJECT_ID, USER_ID, image_bytes, job_request, source_key
 
-ENGINES = Engines(Detector(FakeProvider(), max_calls=3), Generator(FakeProvider(), max_calls=40))
+ENGINES = Engines(
+    Detector(FakeProvider(), max_calls=3),
+    Generator(FakeProvider(), max_calls=40),
+    ComponentAnalyzer(FakeProvider(), max_calls_per_component=3),
+)
 
 
 class Recorder:
@@ -62,7 +67,7 @@ def test_detection_writes_valid_ir_before_success_callback(storage: S3Storage) -
     assert (ir.image.originalWidth, ir.image.originalHeight) == (2400, 1200)
     assert [s.name for s in ir.sections] == ["header", "hero", "product-list", "footer"]
     assert "null" not in json.dumps(stored), "les champs vides sont omis (format attendu par Zod)"
-    assert final.promptVersion == "detect.v1" and final.usage is not None
+    assert final.promptVersion == "detect.v2" and final.usage is not None
 
 
 def _put_ir(storage: S3Storage, data: bytes) -> str:
@@ -87,7 +92,7 @@ def test_generation_writes_a_complete_zip(storage: S3Storage) -> None:
     ]
     final = notify.events[-1]
     assert final.event == "succeeded" and final.resultKey is not None
-    assert final.resultKey.endswith("/export.zip") and final.promptVersion == "generate.v2"
+    assert final.resultKey.endswith("/export.zip") and final.promptVersion == "generate.v3"
     with zipfile.ZipFile(io.BytesIO(storage.read(final.resultKey, 5_000_000))) as archive:
         names = set(archive.namelist())
     expected = {"site/index.html", "site/README.md", "site/css/tokens.css", "site/css/main.css"}
@@ -160,7 +165,7 @@ class FailingDetector:
     [
         (BudgetExceededError("budget"), "budget_exceeded"),
         (
-            CallFailedError(CallRecord("detect", "détection", "fake", "fake", "detect.v1")),
+            CallFailedError(CallRecord("detect", "détection", "fake", "fake", "detect.v2")),
             "ai_invalid_output",
         ),
         (ProviderError("Gemini : 503"), "internal_error"),
@@ -169,6 +174,11 @@ class FailingDetector:
 def test_ai_errors_become_job_error_codes(storage: S3Storage, error: Exception, code: str) -> None:
     _put_source(storage, image_bytes(800, 600))
     notify = Recorder()
-    run_job(job_request(), storage, notify, Engines(FailingDetector(error), ENGINES.generator))
+    run_job(
+        job_request(),
+        storage,
+        notify,
+        Engines(FailingDetector(error), ENGINES.generator, ENGINES.analyzer),
+    )
     final = notify.events[-1]
     assert final.event == "failed" and final.error is not None and final.error.code == code

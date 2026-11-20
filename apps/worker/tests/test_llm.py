@@ -73,7 +73,7 @@ def test_detector_produces_a_valid_ir_without_empty_fields() -> None:
     document = json.loads(result.ir_json)
     ir = IrDocument.model_validate(document)
     assert (ir.image.width, ir.image.originalWidth) == (1920, 2400)
-    assert result.prompt_version == "detect.v1" and not result.from_cache
+    assert result.prompt_version == "detect.v2" and not result.from_cache
     assert "null" not in result.ir_json
 
 

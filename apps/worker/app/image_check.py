@@ -52,7 +52,8 @@ def detect_format(data: bytes) -> str | None:
     return None
 
 
-def check_image(data: bytes) -> CheckedImage:
+def check_image(data: bytes, max_normalized_height: int = MAX_NORMALIZED_HEIGHT) -> CheckedImage:
+    """`max_normalized_height` : plus grand pour l'image assemblée du mode composants."""
     expected_format = detect_format(data)
     if expected_format is None:
         raise ImageRejectedError("invalid_image", "Type de fichier non pris en charge")
@@ -62,7 +63,7 @@ def check_image(data: bytes) -> CheckedImage:
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(io.BytesIO(data), formats=[expected_format]) as image:
                 width, height = image.size
-                _check_dimensions(width, height)
+                _check_dimensions(width, height, max_normalized_height)
                 image.load()
     except ImageRejectedError:
         raise
@@ -74,9 +75,9 @@ def check_image(data: bytes) -> CheckedImage:
     return CheckedImage(expected_format, width, height)
 
 
-def _check_dimensions(width: int, height: int) -> None:
+def _check_dimensions(width: int, height: int, max_normalized_height: int) -> None:
     if width * height > MAX_SOURCE_PIXELS:
         raise ImageRejectedError("image_too_large", "Image trop grande")
     normalized = CheckedImage("", width, height).normalized_height
-    if normalized > MAX_NORMALIZED_HEIGHT:
+    if normalized > max_normalized_height:
         raise ImageRejectedError("image_too_large", "Image trop haute")

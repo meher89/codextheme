@@ -5,6 +5,8 @@ Le code produit par l'IA n'est pas fiable : tout écart est renvoyé au modèle 
 
 import re
 
+from app.llm.icons import icon_names
+
 _CSS_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 _HARDCODED_COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklch|oklab)\s*\(")
 # Noms de couleurs CSS les plus courants (la liste complète est longue ; elle suffit au prototype).
@@ -19,6 +21,7 @@ _SRC = re.compile(r"\bsrc(?:set)?\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
 _EVENT_HANDLER = re.compile(r"\son[a-z]+\s*=", re.IGNORECASE)
 # xmlns="http://www.w3.org/2000/svg" identifie le format SVG : ce n'est pas un téléchargement.
 _XML_NAMESPACE = re.compile(r"\sxmlns(?::\w+)?\s*=\s*[\"'][^\"']*[\"']", re.IGNORECASE)
+_HTML_CLASSES = re.compile(r"\bclass\s*=\s*[\"']([^\"']*)[\"']", re.IGNORECASE)
 _KEYFRAME_STEP = re.compile(r"^(from|to|\d+(\.\d+)?%)$")
 ALLOWED_URL_PREFIX = "https://cdn.jsdelivr.net/npm/bootstrap@"
 
@@ -69,10 +72,26 @@ def _check_html(name: str, html: str, allowed_images: set[str]) -> list[str]:
     for url in _URL.findall(_XML_NAMESPACE.sub("", html)):
         if not url.startswith(ALLOWED_URL_PREFIX):
             errors.append(f"URL externe interdite : {url}")
+    errors += _check_icons(html)
     for src in _SRC.findall(html):
         if src not in allowed_images:
             errors.append(f"image non autorisée : {src} (utilise uniquement les images fournies)")
     return errors
+
+
+def _check_icons(html: str) -> list[str]:
+    """Bootstrap Icons : chaque classe bi-<nom> doit correspondre à une icône qui existe."""
+    known = icon_names()
+    used = {
+        css_class.removeprefix("bi-")
+        for classes in _HTML_CLASSES.findall(html)
+        for css_class in classes.split()
+        if css_class.startswith("bi-")
+    }
+    return [
+        f"icône inconnue « bi-{name} » : choisis un nom existant de Bootstrap Icons"
+        for name in sorted(used - known)
+    ]
 
 
 def _check_css(name: str, css: str) -> list[str]:
