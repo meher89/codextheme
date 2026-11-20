@@ -24,7 +24,13 @@ class ClaudeProvider:
         if not settings.anthropic_api_key:
             raise ProviderError("ANTHROPIC_API_KEY manquant dans .env")
         self.model = settings.ai_model or DEFAULT_MODEL
-        self._client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+        # Clé non rattachée à un workspace : Anthropic exige l'en-tête anthropic-workspace-id.
+        headers = (
+            {"anthropic-workspace-id": settings.anthropic_workspace_id}
+            if settings.anthropic_workspace_id
+            else None
+        )
+        self._client = anthropic.Anthropic(api_key=settings.anthropic_api_key, default_headers=headers)
 
     def complete(self, request: VisionRequest) -> VisionResult:
         content: list[ContentBlockParam] = [

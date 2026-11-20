@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field("", alias="GEMINI_API_KEY")
     ollama_url: str = Field("http://localhost:11434", alias="OLLAMA_URL")
     anthropic_api_key: str = Field("", alias="ANTHROPIC_API_KEY")
+    anthropic_workspace_id: str = Field("", alias="ANTHROPIC_WORKSPACE_ID")
     # Confirme un compte payant avec accord de traitement des données (obligatoire en production).
     ai_paid_plan: bool = Field(False, alias="AI_PAID_PLAN")
     ai_requests_per_minute: int = Field(10, alias="AI_REQUESTS_PER_MINUTE", ge=1)

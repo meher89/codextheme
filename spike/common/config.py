@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field("", alias="GEMINI_API_KEY")
     ollama_url: str = Field("http://localhost:11434", alias="OLLAMA_URL")
     anthropic_api_key: str = Field("", alias="ANTHROPIC_API_KEY")
+    anthropic_workspace_id: str = Field("", alias="ANTHROPIC_WORKSPACE_ID")
 
 
 @lru_cache
