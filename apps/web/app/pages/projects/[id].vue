@@ -8,6 +8,7 @@ const GENERATION_WAIT_ATTEMPTS = 5
 
 const { t } = useI18n()
 const route = useRoute()
+const router = useRouter()
 const projectId = String(route.params.id)
 
 const { data: project, error, refresh } = await useFetch(`/api/projects/${projectId}`)
@@ -22,6 +23,50 @@ const generationJob = computed(() => project.value?.jobs.find((job) => job.type 
 const detection = computed(() => project.value?.detection ?? null)
 const imageUrl = computed(() => project.value?.imageUrl ?? null)
 const zipReady = computed(() => generationJob.value?.status === 'succeeded')
+
+const allFailed = computed(() => {
+  const pJobs = project.value?.jobs ?? []
+  return pJobs.length > 0 && pJobs.every((j) => j.status === 'failed')
+})
+const canRetry = computed(() => allFailed.value)
+const canDelete = computed(() => {
+  const pJobs = project.value?.jobs ?? []
+  return pJobs.every((j) => j.status !== 'queued' && j.status !== 'running')
+})
+
+const activeTab = ref<'preview' | 'code'>('preview')
+
+const retrying = ref(false)
+const deleting = ref(false)
+const actionError = ref<string | null>(null)
+
+async function retryProject() {
+  retrying.value = true
+  actionError.value = null
+  try {
+    const result = await $fetch(`/api/projects/${projectId}/retry`, { method: 'POST' })
+    await refresh()
+    if (result.jobId && detectionJob.value) {
+      retrying.value = false
+    }
+  } catch {
+    actionError.value = t('project.retryError')
+    retrying.value = false
+  }
+}
+
+async function deleteProject() {
+  if (!confirm(t('project.deleteConfirm'))) return
+  deleting.value = true
+  actionError.value = null
+  try {
+    await $fetch(`/api/projects/${projectId}`, { method: 'DELETE' })
+    await router.replace('/projects')
+  } catch {
+    actionError.value = t('project.deleteError')
+    deleting.value = false
+  }
+}
 
 // La génération est créée par le serveur juste après la fin de la détection : on recharge la
 // page jusqu'à la voir apparaître (quelques secondes au plus).
@@ -61,6 +106,31 @@ async function onDetectionFinished(status: 'succeeded' | 'failed') {
       </CardContent>
     </Card>
 
+    <Card v-if="zipReady">
+      <CardHeader>
+        <div class="flex items-center gap-2">
+          <Button
+            size="sm"
+            :variant="activeTab === 'preview' ? 'default' : 'outline'"
+            @click="activeTab = 'preview'"
+          >
+            {{ t('preview.tab') }}
+          </Button>
+          <Button
+            size="sm"
+            :variant="activeTab === 'code' ? 'default' : 'outline'"
+            @click="activeTab = 'code'"
+          >
+            {{ t('preview.codeTab') }}
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <PreviewFrame v-if="activeTab === 'preview'" :project-id="projectId" />
+        <CodeViewer v-else :project-id="projectId" />
+      </CardContent>
+    </Card>
+
     <Card v-if="detection && imageUrl">
       <CardHeader>
         <CardTitle as="h2">{{ t('project.resultTitle') }}</CardTitle>
@@ -70,5 +140,18 @@ async function onDetectionFinished(status: 'succeeded' | 'failed') {
         <SectionViewer :image-url="imageUrl" :ir="detection.ir" />
       </CardContent>
     </Card>
+
+    <Alert v-if="actionError" variant="destructive">
+      <AlertDescription>{{ actionError }}</AlertDescription>
+    </Alert>
+
+    <div class="flex gap-3">
+      <Button v-if="canRetry" :disabled="retrying" @click="retryProject">
+        {{ retrying ? t('project.retrying') : t('project.retry') }}
+      </Button>
+      <Button v-if="canDelete" variant="destructive" :disabled="deleting" @click="deleteProject">
+        {{ deleting ? t('project.deleting') : t('project.delete') }}
+      </Button>
+    </div>
   </div>
 </template>

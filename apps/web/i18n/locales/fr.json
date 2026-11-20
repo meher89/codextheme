@@ -102,7 +102,15 @@
     "resultDescription": "Survolez une section pour la repérer sur l'image.",
     "downloadTitle": "Votre code est prêt",
     "downloadDescription": "ZIP complet : index.html, un fichier par composant, tokens.css, images et README.",
-    "download": "Télécharger le ZIP"
+    "download": "Télécharger le ZIP",
+    "retry": "Réessayer l'analyse",
+    "retrying": "Relance en cours…",
+    "delete": "Supprimer le projet",
+    "deleting": "Suppression…",
+    "deleteConfirm": "Voulez-vous vraiment supprimer ce projet ? Cette action est irréversible.",
+    "deleted": "Projet supprimé",
+    "retryError": "La relance a échoué. Réessayez.",
+    "deleteError": "La suppression a échoué. Réessayez."
   },
   "jobs": {
     "type": {
@@ -134,6 +142,16 @@
       "internal_error": "Une erreur interne est survenue.",
       "unknown": "Une erreur inconnue est survenue."
     }
+  },
+  "preview": {
+    "title": "Aperçu du site généré",
+    "tab": "Aperçu",
+    "codeTab": "Code",
+    "loading": "Chargement…",
+    "noFiles": "Aucun fichier disponible.",
+    "mobile": "Mobile",
+    "tablet": "Tablette",
+    "desktop": "Bureau"
   },
   "errors": {
     "notFound": "Page introuvable",

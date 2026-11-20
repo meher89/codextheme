@@ -1,7 +1,9 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   NotFound,
   PutObjectCommand,
   S3Client,
@@ -107,6 +109,16 @@ export async function readTextObject(key: string, maxBytes: number): Promise<str
   return result.Body.transformToString('utf-8')
 }
 
+export async function readBinaryObject(key: string, maxBytes: number): Promise<Buffer> {
+  const result = await useS3().send(
+    new GetObjectCommand({ Bucket: useServerEnv().S3_BUCKET, Key: key }),
+  )
+  if ((result.ContentLength ?? 0) > maxBytes || !result.Body) {
+    throw new Error(`Objet S3 trop lourd ou vide : ${key}`)
+  }
+  return Buffer.from(await result.Body.transformToByteArray())
+}
+
 export async function writeTextObject(key: string, body: string, contentType: string) {
   await useS3().send(
     new PutObjectCommand({
@@ -120,4 +132,28 @@ export async function writeTextObject(key: string, body: string, contentType: st
 
 export async function deleteObject(key: string): Promise<void> {
   await useS3().send(new DeleteObjectCommand({ Bucket: useServerEnv().S3_BUCKET, Key: key }))
+}
+
+export async function deletePrefix(prefix: string): Promise<number> {
+  const bucket = useServerEnv().S3_BUCKET
+  const s3 = useS3()
+  let deleted = 0
+  let continuationToken: string | undefined
+  do {
+    const list = await s3.send(
+      new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: continuationToken }),
+    )
+    const keys = (list.Contents ?? []).map((obj) => obj.Key).filter(Boolean) as string[]
+    if (keys.length > 0) {
+      await s3.send(
+        new DeleteObjectsCommand({
+          Bucket: bucket,
+          Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+        }),
+      )
+      deleted += keys.length
+    }
+    continuationToken = list.IsTruncated ? list.NextContinuationToken : undefined
+  } while (continuationToken)
+  return deleted
 }
