@@ -1,3 +1,4 @@
+import type { ComponentManifest } from '@codextheme/schema'
 import { asc, eq } from 'drizzle-orm'
 import { projectImages } from '../db/schema'
 
@@ -28,7 +29,7 @@ export async function listProjectImages(projectId: string): Promise<ProjectImage
   })
 }
 
-export function buildManifest(images: ProjectImage[]) {
+export function buildManifest(images: ProjectImage[]): ComponentManifest {
   return {
     components: images.map((image) => ({
       position: image.position,
