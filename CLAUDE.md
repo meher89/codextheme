@@ -42,13 +42,15 @@ Un SaaS qui analyse une image d'interface (capture d'écran, maquette), détecte
 ## Règles pour le code GÉNÉRÉ (sortie utilisateur)
 - HTML5 sémantique (`header`, `nav`, `main`, `section`, `footer`)
 - Bootstrap 5.3 par CDN, en priorité. CSS personnalisé seulement si Bootstrap ne suffit pas
+- Icônes : **Bootstrap Icons** (`<i class="bi bi-cart" aria-hidden="true"></i>`), chargées depuis le même CDN jsDelivr. Jamais d'autre bibliothèque d'icônes
 - **MVP : aucun JavaScript sur mesure.** Seul `bootstrap.bundle.js` est autorisé. Jamais de jQuery
 - Responsive (mobile, tablette, desktop) et accessible (`alt`, ARIA, contraste, clavier)
 - **Aucun style inline.** Couleurs, polices et espacements **uniquement** via `var(--…)` définies dans `css/tokens.css`
 - Classes personnalisées **BEM préfixées par le composant** (`.header__logo`)
 - Images recadrées depuis l'image d'origine, pas de placeholders
+- Couleurs **exactes** : relevées dans les pixels de l'image (OpenCV), pas seulement estimées par l'IA
 - Un fichier par composant : `components/header.html`, `css/components/header.css`. À l'export, les composants sont insérés dans `index.html`
-- Vérifications automatiques en sortie : pas de `style=`, pas de couleur codée en dur hors `tokens.css`, pas de `<script>` autre que `bootstrap.bundle.js`, pas de domaine externe autre que le CDN Bootstrap
+- Vérifications automatiques en sortie : pas de `style=`, pas de couleur codée en dur hors `tokens.css`, pas de `<script>` autre que `bootstrap.bundle.js`, pas de domaine externe autre que le CDN jsDelivr de Bootstrap et de Bootstrap Icons
 - Code formaté avec Prettier
 - Structure du ZIP : voir SPEC.md § 2, étape 6
 

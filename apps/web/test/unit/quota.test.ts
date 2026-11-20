@@ -51,3 +51,27 @@ describe('quota mensuel de pages', () => {
     expect((await getPageQuota(useDb(), userId, NOW)).used).toBe(0)
   })
 })
+
+describe('quota en mode composants (1 image = 1 page)', () => {
+  it('consomme plusieurs pages d’un coup, ou aucune si le reste ne suffit pas', async () => {
+    const userId = await createTestUser()
+    expect(await consumePageQuota(useDb(), userId, NOW, 7)).toBe(true)
+    expect(await consumePageQuota(useDb(), userId, NOW, 4)).toBe(false)
+    expect((await getPageQuota(useDb(), userId, NOW)).used).toBe(7)
+    expect(await consumePageQuota(useDb(), userId, NOW, 3)).toBe(true)
+    expect((await getPageQuota(useDb(), userId, NOW)).remaining).toBe(0)
+  })
+
+  it('refuse une demande plus grande que le quota mensuel', async () => {
+    const userId = await createTestUser()
+    expect(await consumePageQuota(useDb(), userId, NOW, LIMIT + 1)).toBe(false)
+    expect((await getPageQuota(useDb(), userId, NOW)).used).toBe(0)
+  })
+
+  it('rend plusieurs pages sans descendre sous zéro', async () => {
+    const userId = await createTestUser()
+    await consumePageQuota(useDb(), userId, NOW, 3)
+    await refundPageQuota(useDb(), userId, currentMonth(NOW), 5)
+    expect((await getPageQuota(useDb(), userId, NOW)).used).toBe(0)
+  })
+})

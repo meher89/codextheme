@@ -29,8 +29,11 @@ const updatedAt = () =>
 export const jobTypeEnum = pgEnum('job_type', ['detection', 'generation'])
 export const jobStatusEnum = pgEnum('job_status', ['queued', 'running', 'succeeded', 'failed'])
 export const consentKindEnum = pgEnum('consent_kind', ['image_retention_12_months'])
+// page : une capture de page entière, découpée par l'IA.
+// components : une image par composant, type choisi par le client (SPEC § 2, étape 1).
+export const projectModeEnum = pgEnum('project_mode', ['page', 'components'])
 
-// Un projet = une image importée et tout ce qui en découle.
+// Un projet = une ou plusieurs images importées et tout ce qui en découle.
 export const projects = pgTable(
   'projects',
   {
@@ -39,6 +42,8 @@ export const projects = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    mode: projectModeEnum('mode').default('page').notNull(),
+    // Mode page : la capture. Mode composants : null (voir project_images).
     imageKey: text('image_key'),
     // Consentement donné à la création (copie de la dernière ligne de `consents`).
     retentionConsent: boolean('retention_consent').default(false).notNull(),
@@ -85,7 +90,34 @@ export const jobs = pgTable(
   ],
 )
 
-// Quota : nombre de pages (jobs de détection) lancées par utilisateur et par mois.
+// Mode composants : une image par composant, dans l'ordre de la page.
+// `kind` = type choisi dans la liste (header, carousel…) ou « other » ; `name` = nom du fichier
+// généré (components/<name>.html), unique dans le projet.
+export const projectImages = pgTable(
+  'project_images',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    kind: text('kind').notNull(),
+    name: text('name').notNull(),
+    imageKey: text('image_key').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('project_images_project_id_idx').on(table.projectId),
+    unique('project_images_project_name_unique').on(table.projectId, table.name),
+    unique('project_images_project_position_unique').on(table.projectId, table.position),
+  ],
+)
+
+// Quota : nombre de pages consommées par utilisateur et par mois (mode page : 1 par capture,
+// mode composants : 1 par image).
 export const monthlyUsage = pgTable(
   'monthly_usage',
   {
@@ -133,6 +165,11 @@ export const processedCallbacks = pgTable(
 export const projectsRelations = relations(projects, ({ one, many }) => ({
   user: one(user, { fields: [projects.userId], references: [user.id] }),
   jobs: many(jobs),
+  images: many(projectImages),
+}))
+
+export const projectImagesRelations = relations(projectImages, ({ one }) => ({
+  project: one(projects, { fields: [projectImages.projectId], references: [projects.id] }),
 }))
 
 export const jobsRelations = relations(jobs, ({ one }) => ({

@@ -34,10 +34,11 @@ L'étape 3 (correction) est faite par l'utilisateur dans l'application, pas par 
 
 ### Étape 1 — Importer une image
 
-L'utilisateur peut :
-- importer une image **PNG, JPG ou WEBP** (glisser-déposer ou sélection de fichier) ;
-- importer une capture d'écran de site web ou un design complet d'interface ;
-- visualiser l'image dans un espace de travail (zoom, déplacement).
+L'utilisateur choisit l'un des **deux modes** :
+- **Page entière** : une capture d'écran de site web ou un design complet d'interface. L'IA la découpe en sections (étape 2).
+- **Composants séparés** : **une image par composant**. Pour chaque image, il choisit le type dans une liste (en-tête, pied de page, panier, carte produit, fiche produit, liste de produits, carrousel, profil utilisateur, formulaire d'adresse, connexion, hero, fil d'Ariane, fenêtre modale) ou **« Autre »** avec un nom libre. **12 images au plus** par projet. Le nom choisi donne le nom des fichiers générés (`header.html`, `carousel.html`, `<nom libre>.html`). Pas de découpage par l'IA : le worker assemble les images les unes sous les autres, chacune devient une section.
+
+Dans les deux modes : images **PNG, JPG ou WEBP** (glisser-déposer ou sélection de fichier).
 
 **Règles (MVP) :**
 - taille maximale : **10 Mo** ;
@@ -183,7 +184,7 @@ Pas de dossier `js/` dans le MVP : seul `bootstrap.bundle.js` (CDN) est utilisé
   - **Connexion** : la page « Se connecter » propose Google directement, avec un lien vers l'inscription.
   - L'acceptation des CGU est **enregistrée côté serveur** (version du document et date). Un utilisateur connecté qui n'a pas accepté la version en vigueur est redirigé vers une page d'acceptation avant d'utiliser l'application, y compris quand les CGU changent.
 - **Projets :** liste des projets, historique des générations, suppression.
-- **Quota gratuit :** **10 pages par utilisateur et par mois**, vérifié côté serveur.
+- **Quota gratuit :** **10 pages par utilisateur et par mois**, vérifié côté serveur. Mode page entière : 1 capture = 1 page. Mode composants séparés : **1 image = 1 page** (un projet de 4 composants consomme 4 pages).
 - **Anti-abus :** Cloudflare Turnstile à l'inscription et au lancement d'un job.
 - **Langue de l'interface :** français. `@nuxtjs/i18n` est installé dès le départ pour ajouter l'anglais plus tard.
 - **Suivi :** coût en tokens enregistré pour chaque job ; Sentry et logs structurés. Pas de tableau de bord admin : les requêtes SQL et Sentry suffisent.
