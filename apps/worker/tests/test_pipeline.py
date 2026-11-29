@@ -92,7 +92,7 @@ def test_generation_writes_a_complete_zip(storage: S3Storage) -> None:
     ]
     final = notify.events[-1]
     assert final.event == "succeeded" and final.resultKey is not None
-    assert final.resultKey.endswith("/export.zip") and final.promptVersion == "generate.v3"
+    assert final.resultKey.endswith("/export.zip") and final.promptVersion == "generate.v4"
     with zipfile.ZipFile(io.BytesIO(storage.read(final.resultKey, 5_000_000))) as archive:
         names = set(archive.namelist())
     expected = {"site/index.html", "site/README.md", "site/css/tokens.css", "site/css/main.css"}

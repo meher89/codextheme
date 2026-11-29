@@ -192,6 +192,49 @@ def test_generator_produces_one_component_per_section_with_progress() -> None:
     assert "assets/images/header-1.png" in result.assets
 
 
+def _ir_with_cart(data: bytes, *, header_has_cart_icon: bool) -> dict[str, Any]:
+    ir = _ir(data)
+    header = ir["sections"][0]
+    if header_has_cart_icon:
+        header["children"].append({"type": "icon", "label": "cart"})
+    cart = ir["sections"][1]
+    cart["name"] = "cart"
+    cart["category"] = "cart"
+    return ir
+
+
+def test_header_cart_icon_opens_the_generated_cart_modal() -> None:
+    data = image_bytes(800, 600)
+    result = Generator(FakeProvider(), max_calls=40).generate(
+        _ir_with_cart(data, header_has_cart_icon=True), data, lambda i, n: None
+    )
+    components = {component.name: component for component in result.components}
+    assert 'data-bs-toggle="modal"' in components["header"].html
+    assert 'data-bs-target="#cart-modal"' in components["header"].html
+    assert 'class="cart modal fade"' in components["cart"].html
+    assert 'id="cart-modal"' in components["cart"].html
+
+
+def test_header_cart_icon_is_not_a_modal_trigger_without_a_cart_section() -> None:
+    data = image_bytes(800, 600)
+    ir = _ir(data)
+    ir["sections"][0]["children"].append({"type": "icon", "label": "cart"})
+    result = Generator(FakeProvider(), max_calls=40).generate(ir, data, lambda i, n: None)
+    header = next(component for component in result.components if component.name == "header")
+    assert "data-bs-toggle" not in header.html
+    assert "data-bs-target" not in header.html
+
+
+def test_header_without_cart_icon_does_not_open_an_existing_cart_modal() -> None:
+    data = image_bytes(800, 600)
+    result = Generator(FakeProvider(), max_calls=40).generate(
+        _ir_with_cart(data, header_has_cart_icon=False), data, lambda i, n: None
+    )
+    components = {component.name: component for component in result.components}
+    assert "data-bs-toggle" not in components["header"].html
+    assert 'id="cart-modal"' in components["cart"].html
+
+
 def test_a_refused_component_does_not_stop_the_others() -> None:
     data = image_bytes(800, 600)
     result = Generator(PickyProvider("hero"), max_calls=40).generate(

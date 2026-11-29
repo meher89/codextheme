@@ -123,6 +123,33 @@ describe('analyse par le worker', () => {
     expect(quota.used).toBe(1)
   })
 
+  it('régénère tout le projet, conserve l’historique et redécompte le quota', async () => {
+    const response = await api(user, `/api/projects/${projectId}/regenerate`, {
+      method: 'POST',
+      headers: { 'x-captcha-response': TEST_CAPTCHA },
+    })
+    expect(response.status).toBe(201)
+    const regeneratedDetectionId = ((await response.json()) as { jobId: string }).jobId
+    expect(regeneratedDetectionId).not.toBe(jobId)
+    expect(await waitForEnd(regeneratedDetectionId)).toMatchObject({ status: 'succeeded' })
+
+    let succeededGenerations = 0
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const { rows } = await db.query(
+        `SELECT count(*)::int AS count FROM jobs
+         WHERE project_id = $1 AND type = 'generation' AND status = 'succeeded'`,
+        [projectId],
+      )
+      succeededGenerations = rows[0].count
+      if (succeededGenerations === 2) break
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+    expect(succeededGenerations).toBe(2)
+
+    const quota = (await (await api(user, '/api/me/quota')).json()) as { used: number }
+    expect(quota.used).toBe(2)
+  })
+
   it('refuse une demande non signée côté worker', async () => {
     const response = await fetch(`${WORKER_URL}/jobs`, { method: 'POST', body: '{}' })
     expect(response.status).toBe(401)

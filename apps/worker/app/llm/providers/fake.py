@@ -30,7 +30,12 @@ class FakeProvider:
         elif request.task == "analyze":
             payload = _analysis(request.images[0].width, request.images[0].height)
         else:
-            payload = _component(str(request.context["name"]), request.context.get("assets", []))
+            payload = _component(
+                str(request.context["name"]),
+                request.context.get("assets", []),
+                request.context.get("cart_trigger_target"),
+                request.context.get("cart_modal_id"),
+            )
         return VisionResult(text=json.dumps(payload), usage=Usage(), model=self.model)
 
 
@@ -78,16 +83,39 @@ def _analysis(width: int, height: int) -> dict[str, Any]:
     return {"children": children, "designTokens": tokens}
 
 
-def _component(name: str, assets: list[dict[str, str]]) -> dict[str, str]:
+def _component(
+    name: str,
+    assets: list[dict[str, str]],
+    cart_trigger_target: object = None,
+    cart_modal_id: object = None,
+) -> dict[str, str]:
     images = "".join(
         f'<img class="{name}__image img-fluid" src="{asset["src"]}" alt="{asset["alt"]}">'
         for asset in assets
     )
-    html = (
-        f'<section class="{name} py-4"><div class="container">'
-        f'<h2 class="{name}__title">{name.replace("-", " ").title()}</h2>{images}'
-        f'<i class="bi bi-cart" aria-hidden="true"></i></div></section>'
-    )
+    if isinstance(cart_modal_id, str):
+        html = (
+            f'<div class="{name} modal fade" id="{cart_modal_id}" tabindex="-1" '
+            f'aria-labelledby="{cart_modal_id}-label" aria-hidden="true">'
+            '<div class="modal-dialog"><div class="modal-content"><div class="modal-header">'
+            f'<h2 class="{name}__title modal-title" id="{cart_modal_id}-label">'
+            f"{name.replace('-', ' ').title()}</h2>"
+            '<button type="button" class="btn-close" data-bs-dismiss="modal" '
+            'aria-label="Fermer"></button></div>'
+            f'<div class="modal-body">{images}</div></div></div></div>'
+        )
+    else:
+        cart_icon = '<i class="bi bi-cart" aria-hidden="true"></i>'
+        if isinstance(cart_trigger_target, str):
+            cart_icon = (
+                f'<button type="button" aria-label="Ouvrir le panier" data-bs-toggle="modal" '
+                f'data-bs-target="{cart_trigger_target}">{cart_icon}</button>'
+            )
+        html = (
+            f'<section class="{name} py-4"><div class="container">'
+            f'<h2 class="{name}__title">{name.replace("-", " ").title()}</h2>{images}'
+            f"{cart_icon}</div></section>"
+        )
     css = (
         f".{name} {{ background-color: var(--color-background); color: var(--color-text); }}\n"
         f".{name}__title {{ font-family: var(--font-body); margin-bottom: var(--spacing-md); }}\n"

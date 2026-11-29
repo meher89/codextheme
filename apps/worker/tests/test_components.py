@@ -92,6 +92,38 @@ def test_checks_reject_unknown_bootstrap_icons() -> None:
     assert any("bi-panier" in error for error in check_component("hero", wrong, "", set(), set()))
 
 
+def test_checks_enforce_the_cart_modal_contract() -> None:
+    header = (
+        '<header class="header"><button type="button" data-bs-toggle="modal" '
+        'data-bs-target="#cart-modal"><i class="bi bi-cart"></i></button></header>'
+    )
+    assert (
+        check_component("header", header, "", set(), set(), cart_trigger_target="#cart-modal") == []
+    )
+    assert check_component(
+        "header",
+        header.replace(' data-bs-target="#cart-modal"', ""),
+        "",
+        set(),
+        set(),
+        cart_trigger_target="#cart-modal",
+    )
+
+    cart = (
+        '<div class="cart modal fade" id="cart-modal">'
+        '<div class="modal-dialog"><div class="modal-content"></div></div></div>'
+    )
+    assert check_component("cart", cart, "", set(), set(), cart_modal_id="cart-modal") == []
+    assert check_component(
+        "cart",
+        cart.replace(' id="cart-modal"', ""),
+        "",
+        set(),
+        set(),
+        cart_modal_id="cart-modal",
+    )
+
+
 def test_keys_accept_component_images_and_the_composite() -> None:
     assert project_dir(f"{FOLDER}/images/3.webp") == FOLDER
     assert composite_key(f"{FOLDER}/images/0.png") == f"{FOLDER}/composite.png"

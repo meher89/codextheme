@@ -4,6 +4,7 @@ Le code produit par l'IA n'est pas fiable : tout écart est renvoyé au modèle 
 """
 
 import re
+from html.parser import HTMLParser
 
 from app.llm.icons import icon_names
 
@@ -36,10 +37,18 @@ def token_names(tokens_css: str) -> set[str]:
 
 
 def check_component(
-    name: str, html: str, css: str, allowed_images: set[str], tokens: set[str]
+    name: str,
+    html: str,
+    css: str,
+    allowed_images: set[str],
+    tokens: set[str],
+    *,
+    cart_trigger_target: str | None = None,
+    cart_modal_id: str | None = None,
 ) -> list[str]:
     errors: list[str] = []
     errors += _check_html(name, html, allowed_images)
+    errors += _check_cart_interaction(name, html, cart_trigger_target, cart_modal_id)
     errors += _check_css(name, css)
     errors += _check_variables(css, tokens)
     return errors
@@ -92,6 +101,79 @@ def _check_icons(html: str) -> list[str]:
         f"icône inconnue « bi-{name} » : choisis un nom existant de Bootstrap Icons"
         for name in sorted(used - known)
     ]
+
+
+_CART_ICON_PREFIXES = ("bi-cart", "bi-basket", "bi-bag")
+_VOID_ELEMENTS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta"}
+
+
+class _InteractionParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.stack: list[tuple[str, dict[str, str]]] = []
+        self.elements: list[tuple[str, dict[str, str]]] = []
+        self.cart_controls: list[dict[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = {key.lower(): value or "" for key, value in attrs}
+        current = (tag.lower(), attributes)
+        self.elements.append(current)
+        classes = attributes.get("class", "").split()
+        if any(css_class.startswith(_CART_ICON_PREFIXES) for css_class in classes):
+            for ancestor_tag, ancestor_attrs in [current, *reversed(self.stack)]:
+                if ancestor_tag in {"a", "button"}:
+                    self.cart_controls.append(ancestor_attrs)
+                    break
+        if tag.lower() not in _VOID_ELEMENTS:
+            self.stack.append(current)
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.handle_starttag(tag, attrs)
+        if tag.lower() not in _VOID_ELEMENTS:
+            self.stack.pop()
+
+    def handle_endtag(self, tag: str) -> None:
+        lowered = tag.lower()
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == lowered:
+                del self.stack[index:]
+                break
+
+
+def _check_cart_interaction(
+    name: str, html: str, trigger_target: str | None, modal_id: str | None
+) -> list[str]:
+    if not trigger_target and not modal_id:
+        return []
+    parser = _InteractionParser()
+    parser.feed(html)
+    errors: list[str] = []
+
+    if trigger_target and not any(
+        attrs.get("data-bs-toggle") == "modal" and attrs.get("data-bs-target") == trigger_target
+        for attrs in parser.cart_controls
+    ):
+        errors.append(
+            "l’icône panier doit être dans un bouton ou lien avec "
+            f'data-bs-toggle="modal" et data-bs-target="{trigger_target}"'
+        )
+
+    if modal_id:
+        modal_roots = [
+            attrs
+            for _, attrs in parser.elements
+            if name in attrs.get("class", "").split()
+            and "modal" in attrs.get("class", "").split()
+            and attrs.get("id") == modal_id
+        ]
+        if not modal_roots:
+            errors.append(f'le composant panier doit être une modal Bootstrap avec id="{modal_id}"')
+        classes = [attrs.get("class", "").split() for _, attrs in parser.elements]
+        if not any("modal-dialog" in item for item in classes):
+            errors.append("la modal panier doit contenir .modal-dialog")
+        if not any("modal-content" in item for item in classes):
+            errors.append("la modal panier doit contenir .modal-content")
+    return errors
 
 
 def _check_css(name: str, css: str) -> list[str]:

@@ -27,10 +27,11 @@ from app.llm.limits import RateLimiter
 from app.llm.prompts import load_prompt
 from app.llm.vision import VisionProvider, VisionRequest
 
-PROMPT_VERSION = "generate.v3"
-# Les icônes ne sont pas recadrées : elles deviennent des Bootstrap Icons (prompt generate.v3).
+PROMPT_VERSION = "generate.v4"
+# Les icônes ne sont pas recadrées : elles deviennent des Bootstrap Icons (prompt generate.v4).
 IMAGE_ELEMENT_TYPES = {"logo", "image"}
 MIN_ASSET_SIZE = 8
+CART_ICON_PREFIXES = ("cart", "basket", "bag")
 
 COMPONENT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -127,6 +128,42 @@ def describe_children(section: dict[str, Any]) -> str:
     return "\n".join(lines) or "(aucun)"
 
 
+def _has_cart_icon(section: dict[str, Any]) -> bool:
+    return any(
+        child.get("type") == "icon"
+        and str(child.get("label", "")).lower().startswith(CART_ICON_PREFIXES)
+        for child in section["children"]
+    )
+
+
+def _interaction(
+    section: dict[str, Any], sections: list[dict[str, Any]]
+) -> tuple[str, str | None, str | None]:
+    cart = next((item for item in sections if item["category"] == "cart"), None)
+    trigger_target = (
+        f"#{cart['name']}-modal"
+        if cart and section["category"] == "header" and _has_cart_icon(section)
+        else None
+    )
+    modal_id = f"{section['name']}-modal" if section["category"] == "cart" else None
+    if trigger_target:
+        instruction = (
+            "L’icône panier de cet en-tête ouvre la section panier dans une modal Bootstrap. "
+            "Place l’icône dans un bouton ou un lien accessible avec "
+            f'`data-bs-toggle="modal"` et `data-bs-target="{trigger_target}"`.'
+        )
+    elif modal_id:
+        instruction = (
+            "Ce composant panier est le contenu d’une modal Bootstrap. Son élément racine doit "
+            f"avoir les classes `{section['name']} modal fade`, l’id `{modal_id}` et contenir "
+            "la structure `modal-dialog` puis `modal-content`, avec un bouton de fermeture "
+            '`data-bs-dismiss="modal"`.'
+        )
+    else:
+        instruction = "Aucune interaction entre composants n’est requise."
+    return instruction, trigger_target, modal_id
+
+
 class Generator:
     def __init__(
         self, provider: VisionProvider, *, max_calls: int, limiter: RateLimiter | None = None
@@ -146,7 +183,7 @@ class Generator:
         for index, section in enumerate(sections):
             progress(index, len(sections))
             try:
-                self._generate_one(section, image, result, tokens, budget)
+                self._generate_one(section, sections, image, result, tokens, budget)
             except BudgetExceededError:
                 result.failed += [s["name"] for s in sections[index:]]
                 if not result.components:
@@ -157,6 +194,7 @@ class Generator:
     def _generate_one(
         self,
         section: dict[str, Any],
+        sections: list[dict[str, Any]],
         image: Image.Image,
         result: GenerationResult,
         tokens: set[str],
@@ -169,6 +207,7 @@ class Generator:
         )
         assets = extract_assets(section, image)
         asset_lines = "\n".join(f"- `{path}` ({kind}) : {alt}" for path, kind, alt, _ in assets)
+        interaction, cart_trigger_target, cart_modal_id = _interaction(section, sections)
         prompt = load_prompt(PROMPT_VERSION)
         request = VisionRequest(
             task="generate",
@@ -181,12 +220,15 @@ class Generator:
                 children=describe_children(section),
                 assets=asset_lines or "(aucune)",
                 tokens=result.tokens_css,
+                interaction=interaction,
             ),
             images=[to_model_input(section_image, scale)],
             schema=COMPONENT_SCHEMA,
             context={
                 "name": section["name"],
                 "assets": [{"src": path, "alt": alt} for path, _, alt, _ in assets],
+                "cart_trigger_target": cart_trigger_target,
+                "cart_modal_id": cart_modal_id,
             },
         )
         allowed = {path for path, _, _, _ in assets}
@@ -199,7 +241,13 @@ class Generator:
         def convert(raw: Any) -> tuple[dict[str, str], list[str]]:
             code = {"html": str(raw["html"]), "css": str(raw["css"])}
             return code, check_component(
-                section["name"], code["html"], code["css"], allowed, tokens
+                section["name"],
+                code["html"],
+                code["css"],
+                allowed,
+                tokens,
+                cart_trigger_target=cart_trigger_target,
+                cart_modal_id=cart_modal_id,
             )
 
         try:

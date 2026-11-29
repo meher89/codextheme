@@ -19,10 +19,18 @@ if (error.value) {
 useHead({ title: () => project.value?.name ?? t('project.title') })
 
 const detectionJob = computed(() => project.value?.jobs.find((job) => job.type === 'detection'))
-const generationJob = computed(() => project.value?.jobs.find((job) => job.type === 'generation'))
+const generationJob = computed(() => {
+  const detectionCreatedAt = detectionJob.value?.createdAt
+  return project.value?.jobs.find(
+    (job) =>
+      job.type === 'generation' && (!detectionCreatedAt || job.createdAt >= detectionCreatedAt),
+  )
+})
 const detection = computed(() => project.value?.detection ?? null)
 const imageUrl = computed(() => project.value?.imageUrl ?? null)
-const zipReady = computed(() => generationJob.value?.status === 'succeeded')
+const zipReady = computed(() =>
+  project.value?.jobs.some((job) => job.type === 'generation' && job.status === 'succeeded'),
+)
 
 const allFailed = computed(() => {
   const pJobs = project.value?.jobs ?? []
@@ -33,12 +41,16 @@ const canDelete = computed(() => {
   const pJobs = project.value?.jobs ?? []
   return pJobs.every((j) => j.status !== 'queued' && j.status !== 'running')
 })
+const canRegenerate = computed(() => Boolean(zipReady.value && canDelete.value))
 
 const activeTab = ref<'preview' | 'code'>('preview')
 
 const retrying = ref(false)
+const regenerating = ref(false)
 const deleting = ref(false)
 const actionError = ref<string | null>(null)
+const captchaToken = ref<string | null>(null)
+const turnstile = useTemplateRef<{ reset: () => void }>('turnstile')
 
 async function retryProject() {
   retrying.value = true
@@ -65,6 +77,27 @@ async function deleteProject() {
   } catch {
     actionError.value = t('project.deleteError')
     deleting.value = false
+  }
+}
+
+async function regenerateProject() {
+  if (!captchaToken.value || !confirm(t('project.regenerateConfirm'))) return
+  regenerating.value = true
+  actionError.value = null
+  try {
+    await $fetch(`/api/projects/${projectId}/regenerate`, {
+      method: 'POST',
+      headers: { 'x-captcha-response': captchaToken.value },
+    })
+    captchaToken.value = null
+    turnstile.value?.reset()
+    await refresh()
+  } catch {
+    actionError.value = t('project.regenerateError')
+    captchaToken.value = null
+    turnstile.value?.reset()
+  } finally {
+    regenerating.value = false
   }
 }
 
@@ -128,6 +161,26 @@ async function onDetectionFinished(status: 'succeeded' | 'failed') {
       <CardContent>
         <PreviewFrame v-if="activeTab === 'preview'" :project-id="projectId" />
         <CodeViewer v-else :project-id="projectId" />
+      </CardContent>
+    </Card>
+
+    <Card v-if="canRegenerate">
+      <CardHeader>
+        <CardTitle as="h2">{{ t('project.regenerateTitle') }}</CardTitle>
+        <CardDescription>{{ t('project.regenerateDescription') }}</CardDescription>
+      </CardHeader>
+      <CardContent class="space-y-4">
+        <ClientOnly>
+          <TurnstileWidget
+            ref="turnstile"
+            @verified="captchaToken = $event"
+            @expired="captchaToken = null"
+            @error="actionError = t('project.captchaError')"
+          />
+        </ClientOnly>
+        <Button :disabled="!captchaToken || regenerating" @click="regenerateProject">
+          {{ regenerating ? t('project.regenerating') : t('project.regenerate') }}
+        </Button>
       </CardContent>
     </Card>
 
